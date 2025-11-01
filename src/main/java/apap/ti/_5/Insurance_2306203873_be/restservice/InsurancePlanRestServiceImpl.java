@@ -1,0 +1,111 @@
+package apap.ti._5.Insurance_2306203873_be.restservice;
+
+import apap.ti._5.Insurance_2306203873_be.model.InsurancePlan;
+import apap.ti._5.Insurance_2306203873_be.repository.InsurancePlanRepository;
+import apap.ti._5.Insurance_2306203873_be.restdto.request.insuranceplan.CreateInsurancePlanRequestDTO;
+import apap.ti._5.Insurance_2306203873_be.restdto.request.insuranceplan.UpdateInsurancePlanRequestDTO;
+import apap.ti._5.Insurance_2306203873_be.restdto.request.insuranceplan.DeleteInsurancePlanRequestDTO;
+import apap.ti._5.Insurance_2306203873_be.restdto.response.insuranceplan.InsurancePlanResponseDTO;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.time.LocalDateTime;
+
+
+@Service
+public class InsurancePlanRestServiceImpl implements InsurancePlanRestService {
+
+    @Autowired
+    private InsurancePlanRepository insurancePlanRepository;
+
+    @Override
+    public InsurancePlanResponseDTO createInsurancePlan(CreateInsurancePlanRequestDTO dto) {
+        // Generate ID dengan format "INS" + (count + 1)
+        long count = insurancePlanRepository.count();
+        String id = "INS" + (count + 1);
+        
+        // Buat entity dari DTO dengan ID yang sudah di-generate
+        InsurancePlan insurancePlan = InsurancePlan.builder()
+                .id(id)
+                .providerId(dto.getProviderId())
+                .planName(dto.getPlanName())
+                .price(dto.getPrice())
+                .coverage(dto.getCoverage())
+                .coverageDetails(dto.getCoverageDetails())
+                .applicableService(dto.getApplicableService())
+                .expiredByDays(dto.getExpiredByDays())
+                .build();
+
+        // Save entity
+        insurancePlan = insurancePlanRepository.save(insurancePlan);
+
+        // Map entity ke Response DTO
+        return mapToResponseDTO(insurancePlan);
+    }
+
+    private InsurancePlanResponseDTO mapToResponseDTO(InsurancePlan insurancePlan) {
+        return InsurancePlanResponseDTO.builder()
+                .id(insurancePlan.getId())
+                .providerId(insurancePlan.getProviderId())
+                .planName(insurancePlan.getPlanName())
+                .price(insurancePlan.getPrice())
+                .coverage(insurancePlan.getCoverage())
+                .coverageDetails(insurancePlan.getCoverageDetails())
+                .applicableService(insurancePlan.getApplicableService())
+                .expiredByDays(insurancePlan.getExpiredByDays())
+                .createdAt(insurancePlan.getCreatedAt())
+                .updatedAt(insurancePlan.getUpdatedAt())
+                .deletedAt(insurancePlan.getDeletedAt())
+                .build();
+    }
+
+    @Override
+    public List<InsurancePlanResponseDTO> getAllInsurancePlans() {
+        List<InsurancePlan> insurancePlans = insurancePlanRepository.findAllByDeletedAtIsNull();
+        return insurancePlans.stream()
+                .map(this::mapToResponseDTO)
+                .collect(Collectors.toList());
+    }
+    @Override
+    public InsurancePlanResponseDTO getInsuranceById(String id) {
+        InsurancePlan insurancePlan = insurancePlanRepository.findByIdAndDeletedAtIsNull(id).orElse(null);
+        if (insurancePlan == null) {
+            return null;
+        }
+        return mapToResponseDTO(insurancePlan);
+    }
+
+    @Override
+    public InsurancePlanResponseDTO updateInsurancePlan(String id, UpdateInsurancePlanRequestDTO dto) {
+        // Cari entity yang akan diupdate
+        InsurancePlan insurancePlan = insurancePlanRepository.findByIdAndDeletedAtIsNull(id).orElse(null);
+        if (insurancePlan == null) {
+            return null;
+        }
+        
+        // Update field-field dari DTO
+        insurancePlan.setPlanName(dto.getPlanName());
+        insurancePlan.setPrice(dto.getPrice());
+        insurancePlan.setCoverage(dto.getCoverage());
+        insurancePlan.setCoverageDetails(dto.getCoverageDetails());
+        insurancePlan.setExpiredByDays(dto.getExpiredByDays());
+        insurancePlan.setApplicableService(dto.getApplicableService());
+        
+        // Save entity yang sudah diupdate
+        insurancePlan = insurancePlanRepository.save(insurancePlan);
+        
+        // Map entity ke Response DTO
+        return mapToResponseDTO(insurancePlan);
+    }
+    @Override
+    public boolean deleteInsurancePlan(DeleteInsurancePlanRequestDTO dto) {
+        InsurancePlan insurancePlan = insurancePlanRepository.findByIdAndDeletedAtIsNull(dto.getId()).orElse(null);
+        if (insurancePlan == null) {
+            return false;
+        }
+        insurancePlan.setDeletedAt(LocalDateTime.now());
+        insurancePlanRepository.save(insurancePlan);
+        return true;
+    }
+}
