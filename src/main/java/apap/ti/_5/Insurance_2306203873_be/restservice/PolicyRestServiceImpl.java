@@ -1,0 +1,158 @@
+package apap.ti._5.Insurance_2306203873_be.restservice;
+
+import apap.ti._5.Insurance_2306203873_be.model.InsurancePlan;
+import apap.ti._5.Insurance_2306203873_be.model.OrderedPlan;
+import apap.ti._5.Insurance_2306203873_be.model.Policy;
+import apap.ti._5.Insurance_2306203873_be.repository.InsurancePlanRepository;
+import apap.ti._5.Insurance_2306203873_be.repository.PolicyRepository;
+import apap.ti._5.Insurance_2306203873_be.restdto.request.policy.CreatePolicyRequestDTO;
+import apap.ti._5.Insurance_2306203873_be.restdto.request.policy.PayPolicyRequestDTO;
+import apap.ti._5.Insurance_2306203873_be.restdto.response.orderedplan.OrderedPlanResponseDTO;
+import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.PolicyResponseDTO;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+@Service
+public class PolicyRestServiceImpl implements PolicyRestService {
+
+    @Autowired
+    private PolicyRepository policyRepository;
+
+    @Autowired
+    private InsurancePlanRepository insurancePlanRepository;
+
+    @Autowired
+    private OrderedPlanRestService orderedPlanRestService;
+
+    @Override
+    @Transactional
+    public PolicyResponseDTO createPolicy(CreatePolicyRequestDTO dto) {
+        // Step 1: Validasi duplikat insurancePlanIds
+        Set<String> uniqueIds = new HashSet<>(dto.getInsurancePlanIds());
+        if (uniqueIds.size() != dto.getInsurancePlanIds().size()) {
+            throw new IllegalArgumentException("Insurance Plan IDs cannot contain duplicates");
+        }
+
+        // Step 2: Validasi dan ambil InsurancePlan
+        List<InsurancePlan> insurancePlans = new ArrayList<>();
+        for (String insurancePlanId : dto.getInsurancePlanIds()) {
+            InsurancePlan insurancePlan = insurancePlanRepository.findByIdAndDeletedAtIsNull(insurancePlanId)
+                    .orElseThrow(() -> new IllegalArgumentException("Insurance Plan with ID " + insurancePlanId + " not found or deleted"));
+
+            // Validasi applicableService sesuai dengan service dari Policy
+            if (!insurancePlan.getApplicableService().contains(dto.getService())) {
+                throw new IllegalArgumentException("Insurance Plan " + insurancePlanId + " is not applicable for service " + dto.getService());
+            }
+
+            insurancePlans.add(insurancePlan);
+        }
+
+        // Step 3: Generate Policy ID
+        long policyCount = policyRepository.count();
+        String policyId = "POL" + (policyCount + 1);
+
+        // Step 4: Hitung total harga dan coverage
+        Integer totalPrice = insurancePlans.stream()
+                .mapToInt(InsurancePlan::getPrice)
+                .sum();
+
+        Integer totalCoverage = insurancePlans.stream()
+                .mapToInt(InsurancePlan::getCoverage)
+                .sum();
+
+        // Step 5: Buat entity Policy dari DTO
+        Policy policy = new Policy();
+        policy.setId(policyId);
+        policy.setUserId(dto.getUserId());
+        policy.setService(dto.getService());
+        policy.setBookingId(dto.getBookingId());
+        policy.setStartDate(LocalDate.now());
+        policy.setStatus("CREATED");
+        policy.setTotalPrice(totalPrice);
+        policy.setTotalCoverage(totalCoverage);
+
+        // Step 6: Simpan Policy terlebih dahulu (agar memiliki ID untuk OrderedPlan)
+        policy = policyRepository.save(policy);
+
+        // Step 7: Buat OrderedPlan untuk setiap InsurancePlan melalui OrderedPlanRestService
+        List<OrderedPlan> orderedPlans = orderedPlanRestService.createOrderedPlans(policy, insurancePlans);
+
+        // Step 8: Map entity ke Response DTO
+        return mapToResponseDTO(policy, orderedPlans);
+    }
+    @Override
+    public List<PolicyResponseDTO> getAllPolicies() {
+        List<Policy> policies = policyRepository.findAll();
+        List<PolicyResponseDTO> policyResponseDTOs = new ArrayList<>();
+        for (Policy policy : policies) {
+            policyResponseDTOs.add(mapToResponseDTO(policy, policy.getOrderedPlans()));
+        }
+        return policyResponseDTOs;
+    }
+
+    @Override
+    public PolicyResponseDTO getPolicyById(String id) {
+        Policy policy = policyRepository.findById(id).orElse(null);
+        if (policy == null) {
+            return null;
+        }
+        return mapToResponseDTO(policy, policy.getOrderedPlans() != null ? policy.getOrderedPlans() : new ArrayList<>());
+    }
+
+    @Override
+    public PolicyResponseDTO payPolicy(PayPolicyRequestDTO payPolicyRequestDTO) {
+        // Cari Policy berdasarkan ID
+        Policy policy = policyRepository.findById(payPolicyRequestDTO.getId()).orElse(null);
+        if (policy == null) {
+            return null;
+        }
+
+        // Ubah status Policy menjadi "PAID"
+        policy.setStatus("PAID");
+
+        // Ubah status semua OrderedPlan yang terkait menjadi "PAID"
+        if (policy.getOrderedPlans() != null) {
+            for (OrderedPlan orderedPlan : policy.getOrderedPlans()) {
+                orderedPlan.setStatus("PAID");
+            }
+        }
+
+        // Save Policy (cascade akan save OrderedPlans juga)
+        policy = policyRepository.save(policy);
+
+        // Map entity ke Response DTO
+        return mapToResponseDTO(policy, policy.getOrderedPlans() != null ? policy.getOrderedPlans() : new ArrayList<>());
+    }
+    private PolicyResponseDTO mapToResponseDTO(Policy policy, List<OrderedPlan> orderedPlans) {
+        // Map OrderedPlans ke OrderedPlanResponseDTO
+        List<OrderedPlanResponseDTO> orderedPlanDTOs = new ArrayList<>();
+        for (OrderedPlan orderedPlan : orderedPlans) {
+            orderedPlanDTOs.add(orderedPlanRestService.mapToResponseDTO(orderedPlan));
+        }
+
+        return PolicyResponseDTO.builder()
+                .id(policy.getId())
+                .userId(policy.getUserId())
+                .bookingId(policy.getBookingId())
+                .service(policy.getService())
+                .startDate(policy.getStartDate())
+                .status(policy.getStatus())
+                .totalPrice(policy.getTotalPrice())
+                .totalCoverage(policy.getTotalCoverage())
+                .planAmount(orderedPlans.size())
+                .orderedPlans(orderedPlanDTOs)
+                .createdAt(policy.getCreatedAt())
+                .updatedAt(policy.getUpdatedAt())
+                .build();
+    }
+
+    
+}
+

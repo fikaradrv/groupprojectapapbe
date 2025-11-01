@@ -108,4 +108,9 @@ public class InsurancePlanRestServiceImpl implements InsurancePlanRestService {
         insurancePlanRepository.save(insurancePlan);
         return true;
     }
+
+    @Override
+    public long getInsurancePlanCount() {
+        return insurancePlanRepository.countByDeletedAtIsNull();
+    }
 }

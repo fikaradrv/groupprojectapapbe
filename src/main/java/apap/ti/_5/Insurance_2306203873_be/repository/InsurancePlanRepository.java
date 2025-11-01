@@ -13,4 +13,5 @@ public interface InsurancePlanRepository extends JpaRepository<InsurancePlan, St
 
     Optional<InsurancePlan> findByIdAndDeletedAtIsNull(String id);
     long count();
+    long countByDeletedAtIsNull();
 }

@@ -34,6 +34,25 @@ public class InsurancePlanRestController {
         response.setData(insurancePlanRestService.getAllInsurancePlans());
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
+
+    @GetMapping("/count")
+    public ResponseEntity<BaseResponseDTO<Long>> getInsurancePlanCount() {
+        BaseResponseDTO<Long> response = new BaseResponseDTO<>();
+        try {
+            long count = insurancePlanRestService.getInsurancePlanCount();
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Insurance plan count fetched successfully");
+            response.setTimestamp(new Date());
+            response.setData(count);
+            return ResponseEntity.status(HttpStatus.OK).body(response);
+        } catch (Exception e) {
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Error fetching insurance plan count: " + e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
     @GetMapping("/{id}")
     public ResponseEntity<BaseResponseDTO<InsurancePlanResponseDTO>> getInsurancePlansDetail(@PathVariable String id) {
         BaseResponseDTO<InsurancePlanResponseDTO> response = new BaseResponseDTO<>();

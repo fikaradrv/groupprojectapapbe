@@ -12,4 +12,5 @@ public interface InsurancePlanRestService {
     InsurancePlanResponseDTO getInsuranceById(String id);
     InsurancePlanResponseDTO updateInsurancePlan(String id, UpdateInsurancePlanRequestDTO updateInsurancePlanRequestDTO);
     boolean deleteInsurancePlan(DeleteInsurancePlanRequestDTO deleteInsurancePlanRequestDTO);
+    long getInsurancePlanCount();
 }
