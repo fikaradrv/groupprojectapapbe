@@ -77,12 +77,23 @@ public class PolicyRestController {
     @GetMapping()
     public ResponseEntity<BaseResponseDTO<List<PolicyResponseDTO>>> getAllPolicies() {
         BaseResponseDTO<List<PolicyResponseDTO>> response = new BaseResponseDTO<>();
-        List<PolicyResponseDTO> policies = policyRestService.getAllPolicies();
-        response.setStatus(HttpStatus.OK.value());
-        response.setMessage("Policies fetched successfully");
-        response.setTimestamp(new Date());
-        response.setData(policies);
-        return new ResponseEntity<>(response, HttpStatus.OK);
+        try {
+            // Update expired status sebelum mengambil data (sesuai requirement: setiap kali halaman diakses)
+            policyRestService.updateExpiredStatus();
+            
+            List<PolicyResponseDTO> policies = policyRestService.getAllPolicies();
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Policies fetched successfully");
+            response.setTimestamp(new Date());
+            response.setData(policies);
+            return new ResponseEntity<>(response, HttpStatus.OK);
+        } catch (Exception e) {
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Error fetching policies: " + e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
     }
 
     @GetMapping("/count")

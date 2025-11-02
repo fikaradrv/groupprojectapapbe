@@ -11,5 +11,6 @@ public interface PolicyRestService {
     PolicyResponseDTO getPolicyById(String id);
     PolicyResponseDTO payPolicy(PayPolicyRequestDTO payPolicyRequestDTO);
     long getPolicyCount();
+    void updateExpiredStatus();
 }
 

@@ -3,10 +3,15 @@ package apap.ti._5.Insurance_2306203873_be.repository;
 import apap.ti._5.Insurance_2306203873_be.model.OrderedPlan;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
+import java.util.List;
+import java.util.Optional;
+
 
 @Repository
 public interface OrderedPlanRepository extends JpaRepository<OrderedPlan, String> {
+    Optional<OrderedPlan> findById(String id);
     long count();
     long countByPolicyId(String policyId);
+    List<OrderedPlan> findByPolicyId(String policyId);
 }
 

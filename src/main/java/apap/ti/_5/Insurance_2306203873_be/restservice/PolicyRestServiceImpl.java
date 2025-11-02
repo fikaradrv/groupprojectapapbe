@@ -3,7 +3,9 @@ package apap.ti._5.Insurance_2306203873_be.restservice;
 import apap.ti._5.Insurance_2306203873_be.model.InsurancePlan;
 import apap.ti._5.Insurance_2306203873_be.model.OrderedPlan;
 import apap.ti._5.Insurance_2306203873_be.model.Policy;
+import apap.ti._5.Insurance_2306203873_be.repository.ClaimRepository;
 import apap.ti._5.Insurance_2306203873_be.repository.InsurancePlanRepository;
+import apap.ti._5.Insurance_2306203873_be.repository.OrderedPlanRepository;
 import apap.ti._5.Insurance_2306203873_be.repository.PolicyRepository;
 import apap.ti._5.Insurance_2306203873_be.restdto.request.policy.CreatePolicyRequestDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.request.policy.PayPolicyRequestDTO;
@@ -30,6 +32,12 @@ public class PolicyRestServiceImpl implements PolicyRestService {
 
     @Autowired
     private OrderedPlanRestService orderedPlanRestService;
+
+    @Autowired
+    private OrderedPlanRepository orderedPlanRepository;
+
+    @Autowired
+    private ClaimRepository claimRepository;
 
     @Override
     @Transactional
@@ -89,12 +97,90 @@ public class PolicyRestServiceImpl implements PolicyRestService {
     }
     @Override
     public List<PolicyResponseDTO> getAllPolicies() {
+        // Note: updateExpiredStatus() dipanggil di controller sebelum memanggil method ini
+        // Jadi tidak perlu dipanggil lagi di sini
+        
         List<Policy> policies = policyRepository.findAll();
         List<PolicyResponseDTO> policyResponseDTOs = new ArrayList<>();
         for (Policy policy : policies) {
-            policyResponseDTOs.add(mapToResponseDTO(policy, policy.getOrderedPlans()));
+            // Fetch orderedPlans untuk setiap policy
+            List<OrderedPlan> orderedPlans = orderedPlanRepository.findByPolicyId(policy.getId());
+            policyResponseDTOs.add(mapToResponseDTO(policy, orderedPlans));
         }
         return policyResponseDTOs;
+    }
+
+    /**
+     * Method untuk update status EXPIRED untuk semua OrderedPlan dan Policy
+     * Dipanggil setiap kali halaman PolicyView diakses
+     */
+    @Override
+    public void updateExpiredStatus() {
+        LocalDate today = LocalDate.now();
+        
+        // Step 1: Update status OrderedPlan yang expired
+        List<OrderedPlan> allOrderedPlans = orderedPlanRepository.findAll();
+        for (OrderedPlan orderedPlan : allOrderedPlans) {
+            // Skip jika status sudah ACCEPTED atau CLAIMED (tidak bisa expired jika sudah di-claim)
+            if ("ACCEPTED".equals(orderedPlan.getStatus()) || "CLAIMED".equals(orderedPlan.getStatus())) {
+                continue;
+            }
+            
+            // Cek apakah ada Claim dengan status ACCEPTED untuk OrderedPlan ini
+            boolean hasAcceptedClaim = claimRepository.existsByOrderedPlan_IdAndStatus(
+                    orderedPlan.getId(), 
+                    "ACCEPTED"
+            );
+            
+            // Jika expiredDate sudah lewat dan tidak ada Claim ACCEPTED, update status menjadi EXPIRED
+            if (orderedPlan.getExpiredDate().isBefore(today) && !hasAcceptedClaim) {
+                orderedPlan.setStatus("EXPIRED");
+                orderedPlanRepository.save(orderedPlan);
+            }
+        }
+        
+        // Step 2: Update status Policy yang expired
+        List<Policy> allPolicies = policyRepository.findAll();
+        for (Policy policy : allPolicies) {
+            List<OrderedPlan> orderedPlans = orderedPlanRepository.findByPolicyId(policy.getId());
+            
+            // Skip jika Policy sudah FULLY_CLAIMED atau PARTIALLY_CLAIMED
+            if ("FULLY_CLAIMED".equals(policy.getStatus()) || "PARTIALLY_CLAIMED".equals(policy.getStatus())) {
+                continue;
+            }
+            
+            // Cek apakah semua OrderedPlan tidak ada yang berstatus CLAIMED dan sudah expired
+            boolean allOrderedPlansExpired = true;
+            boolean hasAnyAcceptedClaim = false;
+            
+            for (OrderedPlan orderedPlan : orderedPlans) {
+                // Cek apakah ada Claim ACCEPTED untuk OrderedPlan ini
+                boolean hasAcceptedClaim = claimRepository.existsByOrderedPlan_IdAndStatus(
+                        orderedPlan.getId(), 
+                        "ACCEPTED"
+                );
+                
+                if (hasAcceptedClaim) {
+                    hasAnyAcceptedClaim = true;
+                    allOrderedPlansExpired = false;
+                    break;
+                }
+                
+                // Cek apakah OrderedPlan sudah expired atau tidak
+                if (!"EXPIRED".equals(orderedPlan.getStatus()) && 
+                    !orderedPlan.getExpiredDate().isBefore(today)) {
+                    // Jika ada yang belum expired, Policy tidak bisa expired
+                    allOrderedPlansExpired = false;
+                    break;
+                }
+            }
+            
+            // Jika semua OrderedPlan sudah expired dan tidak ada Claim ACCEPTED, update Policy status menjadi EXPIRED
+            if (allOrderedPlansExpired && !hasAnyAcceptedClaim && orderedPlans.size() > 0) {
+                policy.setStatus("EXPIRED");
+                policyRepository.save(policy);
+            }
+        }
     }
 
     @Override
