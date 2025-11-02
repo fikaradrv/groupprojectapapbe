@@ -6,6 +6,7 @@ import apap.ti._5.Insurance_2306203873_be.restdto.request.insuranceplan.UpdateIn
 import apap.ti._5.Insurance_2306203873_be.restdto.request.insuranceplan.DeleteInsurancePlanRequestDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.insuranceplan.InsurancePlanResponseDTO;
 import apap.ti._5.Insurance_2306203873_be.restservice.InsurancePlanRestService;
+import apap.ti._5.Insurance_2306203873_be.model.ServiceEnum;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -48,6 +49,25 @@ public class InsurancePlanRestController {
         } catch (Exception e) {
             response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
             response.setMessage("Error fetching insurance plan count: " + e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    @GetMapping("/service/{service}")
+    public ResponseEntity<BaseResponseDTO<List<InsurancePlanResponseDTO>>> getInsurancePlansByService(@PathVariable ServiceEnum service) {
+        BaseResponseDTO<List<InsurancePlanResponseDTO>> response = new BaseResponseDTO<>();
+        try {
+            List<InsurancePlanResponseDTO> insurancePlans = insurancePlanRestService.getInsurancePlansByService(service);
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Insurance plans fetched successfully");
+            response.setTimestamp(new Date());
+            response.setData(insurancePlans);
+            return ResponseEntity.status(HttpStatus.OK).body(response);
+        } catch (Exception e) {
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Error fetching insurance plans: " + e.getMessage());
             response.setTimestamp(new Date());
             response.setData(null);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);

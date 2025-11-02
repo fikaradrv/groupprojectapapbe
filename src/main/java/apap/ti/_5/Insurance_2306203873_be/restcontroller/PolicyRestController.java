@@ -85,6 +85,25 @@ public class PolicyRestController {
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
+    @GetMapping("/count")
+    public ResponseEntity<BaseResponseDTO<Long>> getPolicyCount() {
+        BaseResponseDTO<Long> response = new BaseResponseDTO<>();
+        try {
+            long count = policyRestService.getPolicyCount();
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Policy count fetched successfully");
+            response.setTimestamp(new Date());
+            response.setData(count);
+            return ResponseEntity.status(HttpStatus.OK).body(response);
+        } catch (Exception e) {
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Error fetching policy count: " + e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<BaseResponseDTO<PolicyResponseDTO>> getPolicyDetail(@PathVariable String id) {
         BaseResponseDTO<PolicyResponseDTO> response = new BaseResponseDTO<>();

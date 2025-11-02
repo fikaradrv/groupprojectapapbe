@@ -43,7 +43,7 @@ public class Insurance2306203873BeApplication {
 				}
 				
 				// Generate random price and coverage
-				int price = faker.number().numberBetween(50000, 1000000) * 1000; // 50k - 1M (in thousands)
+				int price = faker.number().numberBetween(50000, 1000000) * 100; // 50k - 1M (in thousands)
 				int coverage = price * faker.number().numberBetween(10, 50); // Coverage 10-50x price
 				
 				InsurancePlan insurancePlan = InsurancePlan.builder()

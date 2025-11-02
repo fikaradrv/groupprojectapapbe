@@ -10,5 +10,6 @@ public interface PolicyRestService {
     List<PolicyResponseDTO> getAllPolicies();
     PolicyResponseDTO getPolicyById(String id);
     PolicyResponseDTO payPolicy(PayPolicyRequestDTO payPolicyRequestDTO);
+    long getPolicyCount();
 }
 

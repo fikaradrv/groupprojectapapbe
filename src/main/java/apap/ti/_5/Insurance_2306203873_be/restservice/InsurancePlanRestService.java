@@ -6,9 +6,12 @@ import apap.ti._5.Insurance_2306203873_be.restdto.request.insuranceplan.DeleteIn
 import apap.ti._5.Insurance_2306203873_be.restdto.response.insuranceplan.InsurancePlanResponseDTO;
 import java.util.List;
 
+import apap.ti._5.Insurance_2306203873_be.model.ServiceEnum;
+
 public interface InsurancePlanRestService {
     InsurancePlanResponseDTO createInsurancePlan(CreateInsurancePlanRequestDTO createInsurancePlanRequestDTO);
     List<InsurancePlanResponseDTO> getAllInsurancePlans();
+    List<InsurancePlanResponseDTO> getInsurancePlansByService(ServiceEnum service);
     InsurancePlanResponseDTO getInsuranceById(String id);
     InsurancePlanResponseDTO updateInsurancePlan(String id, UpdateInsurancePlanRequestDTO updateInsurancePlanRequestDTO);
     boolean deleteInsurancePlan(DeleteInsurancePlanRequestDTO deleteInsurancePlanRequestDTO);

@@ -130,6 +130,11 @@ public class PolicyRestServiceImpl implements PolicyRestService {
         // Map entity ke Response DTO
         return mapToResponseDTO(policy, policy.getOrderedPlans() != null ? policy.getOrderedPlans() : new ArrayList<>());
     }
+    @Override
+    public long getPolicyCount() {
+        return policyRepository.count();
+    }
+
     private PolicyResponseDTO mapToResponseDTO(Policy policy, List<OrderedPlan> orderedPlans) {
         // Map OrderedPlans ke OrderedPlanResponseDTO
         List<OrderedPlanResponseDTO> orderedPlanDTOs = new ArrayList<>();
@@ -152,7 +157,5 @@ public class PolicyRestServiceImpl implements PolicyRestService {
                 .updatedAt(policy.getUpdatedAt())
                 .build();
     }
-
-    
 }
 

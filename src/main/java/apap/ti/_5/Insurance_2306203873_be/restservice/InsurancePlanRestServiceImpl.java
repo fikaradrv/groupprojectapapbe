@@ -67,6 +67,15 @@ public class InsurancePlanRestServiceImpl implements InsurancePlanRestService {
                 .map(this::mapToResponseDTO)
                 .collect(Collectors.toList());
     }
+
+    @Override
+    public List<InsurancePlanResponseDTO> getInsurancePlansByService(apap.ti._5.Insurance_2306203873_be.model.ServiceEnum service) {
+        List<InsurancePlan> insurancePlans = insurancePlanRepository.findAllByDeletedAtIsNull();
+        return insurancePlans.stream()
+                .filter(plan -> plan.getApplicableService() != null && plan.getApplicableService().contains(service))
+                .map(this::mapToResponseDTO)
+                .collect(Collectors.toList());
+    }
     @Override
     public InsurancePlanResponseDTO getInsuranceById(String id) {
         InsurancePlan insurancePlan = insurancePlanRepository.findByIdAndDeletedAtIsNull(id).orElse(null);
