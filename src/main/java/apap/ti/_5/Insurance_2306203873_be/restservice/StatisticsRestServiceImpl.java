@@ -1,0 +1,88 @@
+package apap.ti._5.Insurance_2306203873_be.restservice;
+
+import apap.ti._5.Insurance_2306203873_be.model.OrderedPlan;
+import apap.ti._5.Insurance_2306203873_be.model.ServiceEnum;
+import apap.ti._5.Insurance_2306203873_be.repository.OrderedPlanRepository;
+import apap.ti._5.Insurance_2306203873_be.restdto.response.statistics.OrderedPlanStatisticsResponseDTO;
+import apap.ti._5.Insurance_2306203873_be.restdto.response.statistics.OrderedPlanStatsPointDTO;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.format.TextStyle;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+public class StatisticsRestServiceImpl implements StatisticsRestService {
+
+    @Autowired
+    private OrderedPlanRepository orderedPlanRepository;
+
+    @Override
+    public OrderedPlanStatisticsResponseDTO getOrderedPlanStatistics(int months, String service) {
+        if (months != 3 && months != 6 && months != 12) {
+            months = 3;
+        }
+
+        LocalDate today = LocalDate.now();
+        LocalDate startDate = today.minusMonths(months - 1).withDayOfMonth(1);
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = today.withDayOfMonth(today.lengthOfMonth()).atTime(23,59,59);
+
+        List<OrderedPlan> inRange = orderedPlanRepository.findByCreatedAtBetween(startDateTime, endDateTime);
+
+        // Filter by service if not ALL
+        List<OrderedPlan> filtered = inRange;
+        if (service != null && !service.equalsIgnoreCase("ALL")) {
+            ServiceEnum parsed = null;
+            try {
+                parsed = ServiceEnum.valueOf(service.toUpperCase());
+            } catch (Exception ignored) { }
+
+            final ServiceEnum targetEnum = parsed;
+            if (targetEnum != null) {
+                filtered = inRange.stream()
+                        .filter(op -> op.getInsurancePlan() != null
+                                && op.getInsurancePlan().getApplicableService() != null
+                                && op.getInsurancePlan().getApplicableService().contains(targetEnum))
+                        .collect(Collectors.toList());
+            }
+        }
+
+        // Prepare YearMonth buckets
+        Map<YearMonth, Long> counts = new LinkedHashMap<>();
+        YearMonth cursor = YearMonth.from(startDate);
+        YearMonth last = YearMonth.from(today);
+        while (!cursor.isAfter(last)) {
+            counts.put(cursor, 0L);
+            cursor = cursor.plusMonths(1);
+        }
+
+        for (OrderedPlan op : filtered) {
+            YearMonth ym = YearMonth.from(op.getCreatedAt());
+            if (counts.containsKey(ym)) {
+                counts.put(ym, counts.get(ym) + 1);
+            }
+        }
+
+        List<OrderedPlanStatsPointDTO> points = counts.entrySet().stream()
+                .map(e -> OrderedPlanStatsPointDTO.builder()
+                        .label(e.getKey().getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH))
+                        .year(e.getKey().getYear())
+                        .month(e.getKey().getMonthValue())
+                        .count(e.getValue())
+                        .build())
+                .collect(Collectors.toList());
+
+        return OrderedPlanStatisticsResponseDTO.builder()
+                .periodMonths(months)
+                .service(service == null ? "ALL" : service.toUpperCase())
+                .points(points)
+                .build();
+    }
+}
+
+
