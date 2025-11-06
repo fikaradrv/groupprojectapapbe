@@ -69,6 +69,24 @@ public class InsurancePlanRestServiceImpl implements InsurancePlanRestService {
     }
 
     @Override
+    public List<InsurancePlanResponseDTO> searchInsurancePlansById(String id) {
+        List<InsurancePlan> insurancePlans;
+
+        // If search term is empty or null, return all plans
+        if (id == null || id.trim().isEmpty()) {
+            insurancePlans = insurancePlanRepository.findAllByDeletedAtIsNull();
+        } else {
+            // Search by id containing (case-insensitive) and not deleted
+            insurancePlans = insurancePlanRepository.findByIdContainingIgnoreCaseAndDeletedAtIsNull(id.trim());
+        }
+
+        // Convert to DTOs
+        return insurancePlans.stream()
+                .map(this::mapToResponseDTO)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public List<InsurancePlanResponseDTO> getInsurancePlansByService(apap.ti._5.Insurance_2306203873_be.model.ServiceEnum service) {
         List<InsurancePlan> insurancePlans = insurancePlanRepository.findAllByDeletedAtIsNull();
         return insurancePlans.stream()

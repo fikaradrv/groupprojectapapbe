@@ -27,13 +27,28 @@ public class InsurancePlanRestController {
     private InsurancePlanRestService insurancePlanRestService;
 
     @GetMapping()
-    public ResponseEntity<BaseResponseDTO<List<InsurancePlanResponseDTO>>> getAllInsurancePlans() {
+    public ResponseEntity<BaseResponseDTO<List<InsurancePlanResponseDTO>>> getAllInsurancePlans(
+            @RequestParam(required = false) String search) {
         BaseResponseDTO<List<InsurancePlanResponseDTO>> response = new BaseResponseDTO<>();
-        response.setStatus(HttpStatus.OK.value());
-        response.setMessage("Insurance plans fetched successfully");
-        response.setTimestamp(new Date());
-        response.setData(insurancePlanRestService.getAllInsurancePlans());
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+        try {
+            List<InsurancePlanResponseDTO> insurancePlans;
+            if (search != null) {
+                insurancePlans = insurancePlanRestService.searchInsurancePlansById(search);
+            } else {
+                insurancePlans = insurancePlanRestService.getAllInsurancePlans();
+            }
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Insurance plans fetched successfully");
+            response.setTimestamp(new Date());
+            response.setData(insurancePlans);
+            return ResponseEntity.status(HttpStatus.OK).body(response);
+        } catch (Exception e) {
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Error fetching insurance plans: " + e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
     }
 
     @GetMapping("/count")

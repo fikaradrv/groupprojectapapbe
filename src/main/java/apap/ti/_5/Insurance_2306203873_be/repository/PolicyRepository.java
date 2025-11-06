@@ -9,4 +9,5 @@ import java.util.List;
 public interface PolicyRepository extends JpaRepository<Policy, String> {
     List<Policy> findAll();
     long count();
+    List<Policy> findByIdContainingIgnoreCase(String id);
 }

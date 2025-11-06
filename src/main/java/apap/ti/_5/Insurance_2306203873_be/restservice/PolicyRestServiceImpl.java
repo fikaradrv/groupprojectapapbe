@@ -110,6 +110,28 @@ public class PolicyRestServiceImpl implements PolicyRestService {
         return policyResponseDTOs;
     }
 
+    @Override
+    public List<PolicyResponseDTO> searchPoliciesById(String id) {
+        List<Policy> policies;
+
+        // If search term is empty or null, return all policies
+        if (id == null || id.trim().isEmpty()) {
+            policies = policyRepository.findAll();
+        } else {
+            // Search by id containing (case-insensitive)
+            policies = policyRepository.findByIdContainingIgnoreCase(id.trim());
+        }
+
+        // Convert to DTOs
+        List<PolicyResponseDTO> policyResponseDTOs = new ArrayList<>();
+        for (Policy policy : policies) {
+            // Fetch orderedPlans untuk setiap policy
+            List<OrderedPlan> orderedPlans = orderedPlanRepository.findByPolicyId(policy.getId());
+            policyResponseDTOs.add(mapToResponseDTO(policy, orderedPlans));
+        }
+        return policyResponseDTOs;
+    }
+
     /**
      * Method untuk update status EXPIRED untuk semua OrderedPlan dan Policy
      * Dipanggil setiap kali halaman PolicyView diakses

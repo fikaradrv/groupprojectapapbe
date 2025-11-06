@@ -65,13 +65,18 @@ public class ClaimRestServiceImpl implements ClaimRestService {
             throw new IllegalArgumentException("Cannot create new claim: There is still an active claim (WAITING_FOR_REVIEW) for this Ordered Plan. Please wait until the current claim is processed (accepted or rejected).");
         }
 
-        // Step 5: Count claims per orderedPlanId
+        // Step 5: Validasi status OrderedPlan harus PAID sebelum bisa klaim
+        if (!"PAID".equalsIgnoreCase(orderedPlan.getStatus())) {
+            throw new IllegalArgumentException("Cannot create new claim: Ordered Plan must be in PAID status to create a claim. Current status: " + orderedPlan.getStatus());
+        }
+
+        // Step 6: Count claims per orderedPlanId
         long count = claimRepository.countByOrderedPlan_Id(createClaimRequestDTO.getOrderedPlanId());
 
-        // Step 6: Generate Claim ID dengan format: {orderedPlanId}-CLAIM{count+1}
+        // Step 7: Generate Claim ID dengan format: {orderedPlanId}-CLAIM{count+1}
         String claimId = createClaimRequestDTO.getOrderedPlanId() + "-CLAIM" + (count + 1);
 
-        // Step 7: Buat entity Claim dari DTO
+        // Step 8: Buat entity Claim dari DTO
         Claim claim = Claim.builder()
                 .id(claimId)
                 .orderedPlan(orderedPlan)
@@ -79,14 +84,14 @@ public class ClaimRestServiceImpl implements ClaimRestService {
                 .status("WAITING_FOR_REVIEW")
                 .build();
 
-        // Step 8: Save entity
+        // Step 9: Save entity
         claim = claimRepository.save(claim);
 
-        // Step 9: Update status OrderedPlan menjadi "WAITING_FOR_REVIEW"
+        // Step 10: Update status OrderedPlan menjadi "WAITING_FOR_REVIEW"
         orderedPlan.setStatus("WAITING_FOR_REVIEW");
         orderedPlanRepository.save(orderedPlan);
 
-        // Step 10: Map entity ke Response DTO
+        // Step 11: Map entity ke Response DTO
         return mapClaimToResponseDTO(claim);
     }
 

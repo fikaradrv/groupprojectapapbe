@@ -8,6 +8,7 @@ import java.util.List;
 public interface PolicyRestService {
     PolicyResponseDTO createPolicy(CreatePolicyRequestDTO createPolicyRequestDTO);
     List<PolicyResponseDTO> getAllPolicies();
+    List<PolicyResponseDTO> searchPoliciesById(String id);
     PolicyResponseDTO getPolicyById(String id);
     PolicyResponseDTO payPolicy(PayPolicyRequestDTO payPolicyRequestDTO);
     long getPolicyCount();

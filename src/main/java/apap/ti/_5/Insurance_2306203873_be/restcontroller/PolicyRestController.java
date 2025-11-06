@@ -75,13 +75,19 @@ public class PolicyRestController {
         }
     }
     @GetMapping()
-    public ResponseEntity<BaseResponseDTO<List<PolicyResponseDTO>>> getAllPolicies() {
+    public ResponseEntity<BaseResponseDTO<List<PolicyResponseDTO>>> getAllPolicies(
+            @RequestParam(required = false) String search) {
         BaseResponseDTO<List<PolicyResponseDTO>> response = new BaseResponseDTO<>();
         try {
             // Update expired status sebelum mengambil data (sesuai requirement: setiap kali halaman diakses)
             policyRestService.updateExpiredStatus();
             
-            List<PolicyResponseDTO> policies = policyRestService.getAllPolicies();
+            List<PolicyResponseDTO> policies;
+            if (search != null) {
+                policies = policyRestService.searchPoliciesById(search);
+            } else {
+                policies = policyRestService.getAllPolicies();
+            }
             response.setStatus(HttpStatus.OK.value());
             response.setMessage("Policies fetched successfully");
             response.setTimestamp(new Date());
