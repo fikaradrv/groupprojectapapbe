@@ -13,7 +13,7 @@ build:
   script:
     - chmod +x ./gradlew
     - ./gradlew clean build -x test
-    - cp $(find build/libs -name "*.jar" | head -n 1) app.jar
+    - cp $(ls build/libs/* | grep -v plain | head -n 1) app.jar
   artifacts:
     paths:
       - app.jar
