@@ -111,16 +111,38 @@ public class PaymentMethodRestServiceImpl implements PaymentMethodRestService {
     public List<PaymentMethodResponseDTO> getAllPaymentMethods() {
         return paymentMethodRepository.findAllByDeletedAtIsNullOrderByCreatedAtDesc()
                 .stream()
-                .map(method -> PaymentMethodResponseDTO.builder()
-                        .id(method.getId())
-                        .methodName(method.getMethodName())
-                        .provider(method.getProvider())
-                        .status(method.getStatus())
-                        .createdAt(method.getCreatedAt())
-                        .updatedAt(method.getUpdatedAt())
-                        .deletedAt(method.getDeletedAt())
-                        .build())
+                .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<PaymentMethodResponseDTO> getAllPaymentMethods(String status) {
+        if (status == null || status.isBlank()) {
+            return getAllPaymentMethods();
+        }
+
+        String normalizedStatus = status.trim().toUpperCase();
+        if (!normalizedStatus.equals("ACTIVE") && !normalizedStatus.equals("INACTIVE")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid status filter");
+        }
+
+        return paymentMethodRepository
+                .findAllByDeletedAtIsNullAndStatusIgnoreCaseOrderByCreatedAtDesc(normalizedStatus)
+                .stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    private PaymentMethodResponseDTO mapToResponse(PaymentMethod method) {
+        return PaymentMethodResponseDTO.builder()
+                .id(method.getId())
+                .methodName(method.getMethodName())
+                .provider(method.getProvider())
+                .status(method.getStatus())
+                .createdAt(method.getCreatedAt())
+                .updatedAt(method.getUpdatedAt())
+                .deletedAt(method.getDeletedAt())
+                .build();
     }
 }
 

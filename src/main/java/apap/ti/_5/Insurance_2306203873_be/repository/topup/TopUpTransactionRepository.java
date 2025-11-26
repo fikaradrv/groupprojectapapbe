@@ -10,6 +10,8 @@ import java.util.UUID;
 public interface TopUpTransactionRepository extends JpaRepository<TopUpTransaction, UUID> {
     Optional<TopUpTransaction> findByIdAndDeletedAtIsNull(UUID id);
     List<TopUpTransaction> findAllByDeletedAtIsNull();
+    List<TopUpTransaction> findAllByDeletedAtIsNullAndStatusIgnoreCase(String status);
     List<TopUpTransaction> findAllByEndUserIdAndDeletedAtIsNull(UUID endUserId);
+    List<TopUpTransaction> findAllByEndUserIdAndDeletedAtIsNullAndStatusIgnoreCase(UUID endUserId, String status);
 }
 

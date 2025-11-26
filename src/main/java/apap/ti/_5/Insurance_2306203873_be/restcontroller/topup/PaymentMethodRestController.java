@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Date;
@@ -37,8 +38,41 @@ public class PaymentMethodRestController {
         this.paymentMethodRestService = paymentMethodRestService;
     }
 
+    @GetMapping("/active-list")
+    public ResponseEntity<BaseResponseDTO<List<PaymentMethodResponseDTO>>> getActivePaymentMethodsForCustomer(
+            Authentication authentication
+    ) {
+        BaseResponseDTO<List<PaymentMethodResponseDTO>> response = new BaseResponseDTO<>();
+
+        if (!hasSuperadminRole(authentication) && !hasCustomerRole(authentication)) {
+            response.setStatus(HttpStatus.FORBIDDEN.value());
+            response.setMessage("Only superadmin or customer is allowed to view active payment methods");
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+        }
+
+        try {
+            List<PaymentMethodResponseDTO> methods = paymentMethodRestService.getAllPaymentMethods("ACTIVE");
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Active payment methods fetched successfully");
+            response.setTimestamp(new Date());
+            response.setData(methods);
+            return ResponseEntity.status(HttpStatus.OK).body(response);
+        } catch (Exception e) {
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Error fetching active payment methods: " + e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
     @GetMapping
-    public ResponseEntity<BaseResponseDTO<List<PaymentMethodResponseDTO>>> getAllPaymentMethods(Authentication authentication) {
+    public ResponseEntity<BaseResponseDTO<List<PaymentMethodResponseDTO>>> getAllPaymentMethods(
+            Authentication authentication,
+            @RequestParam(required = false) String status
+    ) {
         BaseResponseDTO<List<PaymentMethodResponseDTO>> response = new BaseResponseDTO<>();
 
         if (!hasSuperadminRole(authentication)) {
@@ -50,7 +84,7 @@ public class PaymentMethodRestController {
         }
 
         try {
-            List<PaymentMethodResponseDTO> methods = paymentMethodRestService.getAllPaymentMethods();
+            List<PaymentMethodResponseDTO> methods = paymentMethodRestService.getAllPaymentMethods(status);
             response.setStatus(HttpStatus.OK.value());
             response.setMessage("Payment methods fetched successfully");
             response.setTimestamp(new Date());
@@ -228,6 +262,18 @@ public class PaymentMethodRestController {
         }
         for (GrantedAuthority authority : authentication.getAuthorities()) {
             if ("ROLE_SUPERADMIN".equals(authority.getAuthority())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasCustomerRole(Authentication authentication) {
+        if (authentication == null) {
+            return false;
+        }
+        for (GrantedAuthority authority : authentication.getAuthorities()) {
+            if ("ROLE_CUSTOMER".equals(authority.getAuthority())) {
                 return true;
             }
         }

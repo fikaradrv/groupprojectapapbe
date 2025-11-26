@@ -11,5 +11,6 @@ public interface PaymentMethodRepository extends JpaRepository<PaymentMethod, UU
     boolean existsByMethodNameIgnoreCaseAndProviderIgnoreCaseAndDeletedAtIsNull(String methodName, String provider);
     Optional<PaymentMethod> findByIdAndDeletedAtIsNull(UUID id);
     List<PaymentMethod> findAllByDeletedAtIsNullOrderByCreatedAtDesc();
+    List<PaymentMethod> findAllByDeletedAtIsNullAndStatusIgnoreCaseOrderByCreatedAtDesc(String status);
 }
 

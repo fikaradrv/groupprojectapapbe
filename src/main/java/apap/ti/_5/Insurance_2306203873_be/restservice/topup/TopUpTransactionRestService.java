@@ -13,7 +13,7 @@ public interface TopUpTransactionRestService {
     TopUpTransactionResponseDTO updateTopUpStatus(UpdateTopUpStatusRequestDTO requestDTO, String authorizationHeader);
     TopUpTransactionResponseDTO deleteTopUpTransaction(DeleteTopUpTransactionRequestDTO requestDTO);
     TopUpTransactionResponseDTO getTopUpTransactionById(UUID transactionId);
-    List<TopUpTransactionResponseDTO> getAllTopUpTransactions();
-    List<TopUpTransactionResponseDTO> getTopUpTransactionsByCustomer(UUID customerId);
+    List<TopUpTransactionResponseDTO> getAllTopUpTransactions(String status);
+    List<TopUpTransactionResponseDTO> getTopUpTransactionsByCustomer(UUID customerId, String status);
 }
 

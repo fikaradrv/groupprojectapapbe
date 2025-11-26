@@ -11,6 +11,7 @@ import apap.ti._5.Insurance_2306203873_be.restdto.request.topup.UpdateTopUpStatu
 import apap.ti._5.Insurance_2306203873_be.restdto.response.topup.TopUpTransactionResponseDTO;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -110,19 +111,40 @@ public class TopUpTransactionRestServiceImpl implements TopUpTransactionRestServ
     }
 
     @Override
-    public List<TopUpTransactionResponseDTO> getAllTopUpTransactions() {
-        return topUpTransactionRepository.findAllByDeletedAtIsNull()
-                .stream()
+    public List<TopUpTransactionResponseDTO> getAllTopUpTransactions(String status) {
+        String normalizedStatus = normalizeStatus(status);
+
+        List<TopUpTransaction> transactions = normalizedStatus == null
+                ? topUpTransactionRepository.findAllByDeletedAtIsNull()
+                : topUpTransactionRepository.findAllByDeletedAtIsNullAndStatusIgnoreCase(normalizedStatus);
+
+        return transactions.stream()
                 .map(this::buildResponse)
                 .collect(Collectors.toList());
     }
 
     @Override
-    public List<TopUpTransactionResponseDTO> getTopUpTransactionsByCustomer(UUID customerId) {
-        return topUpTransactionRepository.findAllByEndUserIdAndDeletedAtIsNull(customerId)
-                .stream()
+    public List<TopUpTransactionResponseDTO> getTopUpTransactionsByCustomer(UUID customerId, String status) {
+        String normalizedStatus = normalizeStatus(status);
+
+        List<TopUpTransaction> transactions = normalizedStatus == null
+                ? topUpTransactionRepository.findAllByEndUserIdAndDeletedAtIsNull(customerId)
+                : topUpTransactionRepository.findAllByEndUserIdAndDeletedAtIsNullAndStatusIgnoreCase(customerId, normalizedStatus);
+
+        return transactions.stream()
                 .map(this::buildResponse)
                 .collect(Collectors.toList());
+    }
+
+    private String normalizeStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        String upper = status.trim().toUpperCase(Locale.ROOT);
+        if (!upper.equals("PENDING") && !upper.equals("SUCCESS") && !upper.equals("FAILED")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid status filter");
+        }
+        return upper;
     }
 
     private TopUpTransactionResponseDTO buildResponse(TopUpTransaction transaction) {

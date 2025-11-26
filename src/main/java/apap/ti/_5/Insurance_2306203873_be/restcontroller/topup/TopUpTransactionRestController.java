@@ -85,7 +85,8 @@ public class TopUpTransactionRestController {
 
     @GetMapping
     public ResponseEntity<BaseResponseDTO<List<TopUpTransactionResponseDTO>>> getAllTopUpTransactions(
-            Authentication authentication
+            Authentication authentication,
+            @RequestParam(required = false) String status
     ) {
         BaseResponseDTO<List<TopUpTransactionResponseDTO>> response = new BaseResponseDTO<>();
 
@@ -98,7 +99,7 @@ public class TopUpTransactionRestController {
         }
 
         try {
-            List<TopUpTransactionResponseDTO> data = topUpTransactionRestService.getAllTopUpTransactions();
+            List<TopUpTransactionResponseDTO> data = topUpTransactionRestService.getAllTopUpTransactions(status);
             response.setStatus(HttpStatus.OK.value());
             response.setMessage("All top-up transactions fetched successfully");
             response.setTimestamp(new Date());
@@ -116,7 +117,8 @@ public class TopUpTransactionRestController {
     @GetMapping("/my")
     public ResponseEntity<BaseResponseDTO<List<TopUpTransactionResponseDTO>>> getCustomerTopUpTransactions(
             Authentication authentication,
-            HttpServletRequest httpServletRequest
+            HttpServletRequest httpServletRequest,
+            @RequestParam(required = false) String status
     ) {
         BaseResponseDTO<List<TopUpTransactionResponseDTO>> response = new BaseResponseDTO<>();
 
@@ -138,7 +140,7 @@ public class TopUpTransactionRestController {
         }
 
         try {
-            List<TopUpTransactionResponseDTO> data = topUpTransactionRestService.getTopUpTransactionsByCustomer(userId);
+            List<TopUpTransactionResponseDTO> data = topUpTransactionRestService.getTopUpTransactionsByCustomer(userId, status);
             response.setStatus(HttpStatus.OK.value());
             response.setMessage("Customer top-up transactions fetched successfully");
             response.setTimestamp(new Date());
