@@ -9,8 +9,9 @@ import java.util.List;
 import apap.ti._5.Insurance_2306203873_be.model.ServiceEnum;
 
 public interface InsurancePlanRestService {
-    InsurancePlanResponseDTO createInsurancePlan(CreateInsurancePlanRequestDTO createInsurancePlanRequestDTO);
+    InsurancePlanResponseDTO createInsurancePlan(CreateInsurancePlanRequestDTO createInsurancePlanRequestDTO, String providerId);
     List<InsurancePlanResponseDTO> getAllInsurancePlans();
+    List<InsurancePlanResponseDTO> getAllInsurancePlansByProviderId(String providerId);
     List<InsurancePlanResponseDTO> searchInsurancePlansById(String id);
     List<InsurancePlanResponseDTO> getInsurancePlansByService(ServiceEnum service);
     InsurancePlanResponseDTO getInsuranceById(String id);

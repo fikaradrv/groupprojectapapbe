@@ -13,9 +13,6 @@ import java.util.List;
 @Data
 public class CreateInsurancePlanRequestDTO {
     
-    @NotBlank(message = "Provider ID cannot be empty")
-    private String providerId;
-
     @NotBlank(message = "Plan Name cannot be empty")
     private String planName;
 

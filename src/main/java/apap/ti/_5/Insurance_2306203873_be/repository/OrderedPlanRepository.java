@@ -6,6 +6,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 
 @Repository
@@ -15,5 +16,7 @@ public interface OrderedPlanRepository extends JpaRepository<OrderedPlan, String
     long countByPolicyId(String policyId);
     List<OrderedPlan> findByPolicyId(String policyId);
     List<OrderedPlan> findByCreatedAtBetween(LocalDateTime start, LocalDateTime end);
+    List<OrderedPlan> findByInsurancePlan_Id(String insurancePlanId);
+    List<OrderedPlan> findByInsurancePlan_IdAndExpiredDateAfter(String insurancePlanId, LocalDate date);
 }
 

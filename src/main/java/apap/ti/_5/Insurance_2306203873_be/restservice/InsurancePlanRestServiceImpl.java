@@ -2,6 +2,7 @@ package apap.ti._5.Insurance_2306203873_be.restservice;
 
 import apap.ti._5.Insurance_2306203873_be.model.InsurancePlan;
 import apap.ti._5.Insurance_2306203873_be.repository.InsurancePlanRepository;
+import apap.ti._5.Insurance_2306203873_be.repository.OrderedPlanRepository;
 import apap.ti._5.Insurance_2306203873_be.restdto.request.insuranceplan.CreateInsurancePlanRequestDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.request.insuranceplan.UpdateInsurancePlanRequestDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.request.insuranceplan.DeleteInsurancePlanRequestDTO;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 
 @Service
@@ -19,16 +21,20 @@ public class InsurancePlanRestServiceImpl implements InsurancePlanRestService {
     @Autowired
     private InsurancePlanRepository insurancePlanRepository;
 
+    @Autowired
+    private OrderedPlanRepository orderedPlanRepository;
+
     @Override
-    public InsurancePlanResponseDTO createInsurancePlan(CreateInsurancePlanRequestDTO dto) {
+    public InsurancePlanResponseDTO createInsurancePlan(CreateInsurancePlanRequestDTO dto, String providerId) {
         // Generate ID dengan format "INS" + (count + 1)
         long count = insurancePlanRepository.count();
         String id = "INS" + (count + 1);
         
         // Buat entity dari DTO dengan ID yang sudah di-generate
+        // providerId diambil dari parameter (userId yang login)
         InsurancePlan insurancePlan = InsurancePlan.builder()
                 .id(id)
-                .providerId(dto.getProviderId())
+                .providerId(providerId)
                 .planName(dto.getPlanName())
                 .price(dto.getPrice())
                 .coverage(dto.getCoverage())
@@ -63,6 +69,14 @@ public class InsurancePlanRestServiceImpl implements InsurancePlanRestService {
     @Override
     public List<InsurancePlanResponseDTO> getAllInsurancePlans() {
         List<InsurancePlan> insurancePlans = insurancePlanRepository.findAllByDeletedAtIsNull();
+        return insurancePlans.stream()
+                .map(this::mapToResponseDTO)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<InsurancePlanResponseDTO> getAllInsurancePlansByProviderId(String providerId) {
+        List<InsurancePlan> insurancePlans = insurancePlanRepository.findByProviderIdAndDeletedAtIsNull(providerId);
         return insurancePlans.stream()
                 .map(this::mapToResponseDTO)
                 .collect(Collectors.toList());
@@ -131,6 +145,17 @@ public class InsurancePlanRestServiceImpl implements InsurancePlanRestService {
         if (insurancePlan == null) {
             return false;
         }
+        
+        // Validasi: Semua OrderedPlan terkait harus sudah expired (expiredDate < hari ini)
+        LocalDate today = LocalDate.now();
+        List<apap.ti._5.Insurance_2306203873_be.model.OrderedPlan> activeOrderedPlans = 
+            orderedPlanRepository.findByInsurancePlan_IdAndExpiredDateAfter(insurancePlan.getId(), today);
+        
+        if (!activeOrderedPlans.isEmpty()) {
+            throw new IllegalStateException("Cannot delete insurance plan: there are ordered plans that have not expired yet");
+        }
+        
+        // Soft delete
         insurancePlan.setDeletedAt(LocalDateTime.now());
         insurancePlanRepository.save(insurancePlan);
         return true;
