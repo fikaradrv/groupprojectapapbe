@@ -462,7 +462,7 @@ public class InsurancePlanRestController {
             
             return ResponseEntity.status(HttpStatus.OK).body(response);
             
-        } catch (IllegalStateException e) {
+            } catch (IllegalStateException e) {
             // Exception dari validasi OrderedPlan expired
             response.setStatus(HttpStatus.BAD_REQUEST.value());
             response.setMessage(e.getMessage());

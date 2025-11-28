@@ -13,9 +13,6 @@ import java.util.List;
 @Data
 public class CreatePolicyRequestDTO {
     
-    @NotBlank(message = "User ID cannot be empty")
-    private String userId;
-    
     @NotNull(message = "Service cannot be null")
     private ServiceEnum service;
     

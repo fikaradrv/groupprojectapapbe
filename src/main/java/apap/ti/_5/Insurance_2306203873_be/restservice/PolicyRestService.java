@@ -6,7 +6,7 @@ import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.PolicyResponse
 import java.util.List;
 
 public interface PolicyRestService {
-    PolicyResponseDTO createPolicy(CreatePolicyRequestDTO createPolicyRequestDTO);
+    PolicyResponseDTO createPolicy(CreatePolicyRequestDTO createPolicyRequestDTO, String userId);
     List<PolicyResponseDTO> getAllPolicies();
     List<PolicyResponseDTO> searchPoliciesById(String id);
     PolicyResponseDTO getPolicyById(String id);

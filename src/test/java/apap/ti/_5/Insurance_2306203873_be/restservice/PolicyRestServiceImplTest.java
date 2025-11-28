@@ -56,7 +56,7 @@ public class PolicyRestServiceImplTest {
         });
         when(policyRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(orderedPlanRestService.createOrderedPlans(any(), any())).thenReturn(new ArrayList<>());
-
+        
         CreatePolicyRequestDTO dto = new CreatePolicyRequestDTO();
         dto.setUserId("USER1");
         dto.setBookingId("BOOK1");

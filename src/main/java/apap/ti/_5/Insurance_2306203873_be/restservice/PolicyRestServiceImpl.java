@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 @Service
 public class PolicyRestServiceImpl implements PolicyRestService {
@@ -41,7 +42,7 @@ public class PolicyRestServiceImpl implements PolicyRestService {
 
     @Override
     @Transactional
-    public PolicyResponseDTO createPolicy(CreatePolicyRequestDTO dto) {
+    public PolicyResponseDTO createPolicy(CreatePolicyRequestDTO dto, String userId) {
         // Step 1: Validasi duplikat insurancePlanIds
         Set<String> uniqueIds = new HashSet<>(dto.getInsurancePlanIds());
         if (uniqueIds.size() != dto.getInsurancePlanIds().size()) {
@@ -62,9 +63,8 @@ public class PolicyRestServiceImpl implements PolicyRestService {
             insurancePlans.add(insurancePlan);
         }
 
-        // Step 3: Generate Policy ID
-        long policyCount = policyRepository.count();
-        String policyId = "POL" + (policyCount + 1);
+        // Step 3: Generate Policy ID (UUID)
+        String policyId = UUID.randomUUID().toString();
 
         // Step 4: Hitung total harga dan coverage
         Integer totalPrice = insurancePlans.stream()
@@ -78,7 +78,7 @@ public class PolicyRestServiceImpl implements PolicyRestService {
         // Step 5: Buat entity Policy dari DTO
         Policy policy = new Policy();
         policy.setId(policyId);
-        policy.setUserId(dto.getUserId());
+        policy.setUserId(userId);
         policy.setService(dto.getService());
         policy.setBookingId(dto.getBookingId());
         policy.setStartDate(LocalDate.now());
