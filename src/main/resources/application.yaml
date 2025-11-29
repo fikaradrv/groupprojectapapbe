@@ -25,3 +25,7 @@ profile:
 flight:
   service:
     base-url: ${FLIGHT_SERVICE_BASE_URL:http://localhost:8083}
+
+accommodation:
+  service:
+    base-url: ${ACCOMMODATION_SERVICE_BASE_URL:http://localhost:8084}

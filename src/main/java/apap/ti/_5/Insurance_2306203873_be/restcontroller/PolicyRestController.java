@@ -8,6 +8,8 @@ import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.FlightBookingS
 import apap.ti._5.Insurance_2306203873_be.restservice.BookingValidationService;
 import apap.ti._5.Insurance_2306203873_be.restservice.PolicyRestService;
 import apap.ti._5.Insurance_2306203873_be.restclient.FlightBookingClient;
+import apap.ti._5.Insurance_2306203873_be.restclient.BillServiceClient;
+import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.PayPolicySummaryDTO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +39,9 @@ public class PolicyRestController {
 
     @Autowired
     private FlightBookingClient flightBookingClient;
+
+    @Autowired
+    private BillServiceClient billServiceClient;
 
     @PostMapping("/create")
     public ResponseEntity<BaseResponseDTO<PolicyResponseDTO>> createPolicy(
@@ -210,11 +215,12 @@ public class PolicyRestController {
     }
 
     @PostMapping("/pay")
-    public ResponseEntity<BaseResponseDTO<PolicyResponseDTO>> payPolicy(
+    public ResponseEntity<BaseResponseDTO<PayPolicySummaryDTO>> payPolicy(
             @Valid @RequestBody PayPolicyRequestDTO requestDTO,
-            BindingResult bindingResult) {
+            BindingResult bindingResult,
+            HttpServletRequest httpServletRequest) {
 
-        BaseResponseDTO<PolicyResponseDTO> response = new BaseResponseDTO<>();
+        BaseResponseDTO<PayPolicySummaryDTO> response = new BaseResponseDTO<>();
 
         // Check validation errors
         if (bindingResult.hasErrors()) {
@@ -232,7 +238,7 @@ public class PolicyRestController {
         }
 
         try {
-            // Pay policy
+            // Pay policy (now only checks current status; status PAID will be set by Billing callback)
             PolicyResponseDTO policyResponse = policyRestService.payPolicy(requestDTO);
 
             if (policyResponse == null) {
@@ -244,10 +250,38 @@ public class PolicyRestController {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
             }
 
+            // Ambil informasi bill terkait policy ini dari Bill Service (berdasarkan JWT user)
+            String authHeader = httpServletRequest.getHeader("Authorization");
+            apap.ti._5.Insurance_2306203873_be.restdto.response.bill.BillResponseDTO bill =
+                    null;
+            try {
+                bill = billServiceClient.findBillForPolicy(authHeader, policyResponse.getId());
+            } catch (IllegalStateException | IllegalArgumentException ignored) {
+                // Jika gagal fetch bill, kita tetap kirim info policy tanpa billId
+            }
+
+            String billId = bill != null ? bill.getBillID() : null;
+            String billStatus = bill != null ? bill.getStatus() : null;
+
+            PayPolicySummaryDTO summary = PayPolicySummaryDTO.builder()
+                    .policyId(policyResponse.getId())
+                    .totalPrice(policyResponse.getTotalPrice())
+                    .billId(billId)
+                    .billStatus(billStatus)
+                    .build();
+
             response.setStatus(HttpStatus.OK.value());
-            response.setMessage("Policy paid successfully");
+            // Acceptance criteria:
+            // - Jika Bill sudah Paid, informasikan bahwa policy sudah dibayar
+            // - Jika Bill masih Unpaid, berikan instruksi untuk melanjutkan pembayaran via Billing Service
+            boolean billIsPaid = "PAID".equalsIgnoreCase(billStatus) || "Paid".equalsIgnoreCase(billStatus);
+            if (billIsPaid || "PAID".equalsIgnoreCase(policyResponse.getStatus())) {
+                response.setMessage("Policy is already PAID");
+            } else {
+                response.setMessage("Bill is still UNPAID. Please continue payment via Billing Service.");
+            }
             response.setTimestamp(new Date());
-            response.setData(policyResponse);
+            response.setData(summary);
 
             return ResponseEntity.status(HttpStatus.OK).body(response);
 

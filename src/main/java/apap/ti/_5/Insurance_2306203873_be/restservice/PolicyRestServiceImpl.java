@@ -3,6 +3,7 @@ package apap.ti._5.Insurance_2306203873_be.restservice;
 import apap.ti._5.Insurance_2306203873_be.model.InsurancePlan;
 import apap.ti._5.Insurance_2306203873_be.model.OrderedPlan;
 import apap.ti._5.Insurance_2306203873_be.model.Policy;
+import apap.ti._5.Insurance_2306203873_be.restclient.BillServiceClient;
 import apap.ti._5.Insurance_2306203873_be.repository.ClaimRepository;
 import apap.ti._5.Insurance_2306203873_be.repository.InsurancePlanRepository;
 import apap.ti._5.Insurance_2306203873_be.repository.OrderedPlanRepository;
@@ -39,6 +40,9 @@ public class PolicyRestServiceImpl implements PolicyRestService {
 
     @Autowired
     private ClaimRepository claimRepository;
+
+    @Autowired
+    private BillServiceClient billServiceClient;
 
     @Override
     @Transactional
@@ -92,7 +96,15 @@ public class PolicyRestServiceImpl implements PolicyRestService {
         // Step 7: Buat OrderedPlan untuk setiap InsurancePlan melalui OrderedPlanRestService
         List<OrderedPlan> orderedPlans = orderedPlanRestService.createOrderedPlans(policy, insurancePlans);
 
-        // Step 8: Map entity ke Response DTO
+        // Step 8: Panggil Bill Service untuk membuat Bill terkait Policy ini
+        try {
+            billServiceClient.createBillForPolicy(policy);
+        } catch (IllegalStateException ex) {
+            // Throw exception supaya create policy dianggap gagal jika bill tidak dapat dibuat
+            throw new IllegalArgumentException("Failed to create bill for policy: " + ex.getMessage(), ex);
+        }
+
+        // Step 9: Map entity ke Response DTO
         return mapToResponseDTO(policy, orderedPlans);
     }
     @Override
@@ -216,27 +228,27 @@ public class PolicyRestServiceImpl implements PolicyRestService {
 
     @Override
     public PolicyResponseDTO payPolicy(PayPolicyRequestDTO payPolicyRequestDTO) {
+        // Endpoint payPolicy sekarang hanya memeriksa dan menampilkan status policy
+        // setelah proses pembayaran dilakukan melalui Billing Service.
+        // Tidak lagi mengubah status menjadi PAID secara langsung.
+
         // Cari Policy berdasarkan ID
         Policy policy = policyRepository.findById(payPolicyRequestDTO.getId()).orElse(null);
         if (policy == null) {
             return null;
         }
 
-        // Ubah status Policy menjadi "PAID"
-        policy.setStatus("PAID");
-
-        // Ubah status semua OrderedPlan yang terkait menjadi "PAID"
-        if (policy.getOrderedPlans() != null) {
-            for (OrderedPlan orderedPlan : policy.getOrderedPlans()) {
-                orderedPlan.setStatus("PAID");
-            }
+        // Acceptance criteria: Tidak dapat dipanggil untuk Policy yang berstatus Expired
+        if ("EXPIRED".equalsIgnoreCase(policy.getStatus())) {
+            throw new IllegalArgumentException("Cannot pay policy with status EXPIRED");
         }
 
-        // Save Policy (cascade akan save OrderedPlans juga)
-        policy = policyRepository.save(policy);
-
-        // Map entity ke Response DTO
-        return mapToResponseDTO(policy, policy.getOrderedPlans() != null ? policy.getOrderedPlans() : new ArrayList<>());
+        // Hanya kembalikan status terkini (CREATED / PAID / dll) ke caller.
+        // Status PAID akan di-set oleh callback dari Billing Service.
+        List<OrderedPlan> orderedPlans = policy.getOrderedPlans() != null
+                ? policy.getOrderedPlans()
+                : new ArrayList<>();
+        return mapToResponseDTO(policy, orderedPlans);
     }
     @Override
     public long getPolicyCount() {

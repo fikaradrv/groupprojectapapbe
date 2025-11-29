@@ -30,6 +30,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/insuranceplans/count").permitAll() // Allow count for home page
                 .requestMatchers("/api/policies/count").permitAll() // Allow count for home page
                 .requestMatchers("/api/claims/count").permitAll() // Allow count for home page
+                .requestMatchers("/api/insurance/payment/callback").permitAll()
                 // All other endpoints require authentication (no RBAC for now)
                 .anyRequest().authenticated()
             )
