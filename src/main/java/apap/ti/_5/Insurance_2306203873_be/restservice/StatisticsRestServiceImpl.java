@@ -28,9 +28,17 @@ public class StatisticsRestServiceImpl implements StatisticsRestService {
         }
 
         LocalDate today = LocalDate.now();
+        // Fix: Untuk N bulan, kita perlu dari awal bulan N bulan yang lalu
+        // Contoh: jika months=3 dan sekarang November, kita perlu dari 1 September
+        // months=3 berarti: September, Oktober, November (3 bulan)
+        // Jadi startDate = today.minusMonths(2) = September
         LocalDate startDate = today.minusMonths(months - 1).withDayOfMonth(1);
         LocalDateTime startDateTime = startDate.atStartOfDay();
+        // End date: akhir bulan ini (hari terakhir bulan sekarang)
         LocalDateTime endDateTime = today.withDayOfMonth(today.lengthOfMonth()).atTime(23,59,59);
+        
+        // Debug: Log untuk memastikan range tanggal benar
+        // System.out.println("Statistics query: startDateTime=" + startDateTime + ", endDateTime=" + endDateTime);
 
         // RBAC: Filter OrderedPlans berdasarkan role
         List<OrderedPlan> inRange;
@@ -41,12 +49,17 @@ public class StatisticsRestServiceImpl implements StatisticsRestService {
             // Insurance Provider hanya bisa melihat OrderedPlans yang memiliki InsurancePlan dengan providerId yang sama
             List<OrderedPlan> allOrderedPlans = orderedPlanRepository.findByCreatedAtBetween(startDateTime, endDateTime);
             inRange = allOrderedPlans.stream()
-                    .filter(op -> op.getInsurancePlan() != null && op.getInsurancePlan().getProviderId().equals(userId))
+                    .filter(op -> op.getInsurancePlan() != null 
+                            && op.getInsurancePlan().getProviderId() != null
+                            && op.getInsurancePlan().getProviderId().equals(userId))
                     .collect(Collectors.toList());
         } else {
             // Role tidak dikenal, return empty list
             inRange = new ArrayList<>();
         }
+        
+        // Debug: Log untuk memastikan data terambil
+        // System.out.println("Statistics: Total OrderedPlans in range: " + inRange.size());
 
         // Filter by service if not ALL
         List<OrderedPlan> filtered = inRange;
@@ -75,10 +88,13 @@ public class StatisticsRestServiceImpl implements StatisticsRestService {
             cursor = cursor.plusMonths(1);
         }
 
+        // Count ordered plans per month
         for (OrderedPlan op : filtered) {
-            YearMonth ym = YearMonth.from(op.getCreatedAt());
-            if (counts.containsKey(ym)) {
-                counts.put(ym, counts.get(ym) + 1);
+            if (op.getCreatedAt() != null) {
+                YearMonth ym = YearMonth.from(op.getCreatedAt());
+                if (counts.containsKey(ym)) {
+                    counts.put(ym, counts.get(ym) + 1);
+                }
             }
         }
 
