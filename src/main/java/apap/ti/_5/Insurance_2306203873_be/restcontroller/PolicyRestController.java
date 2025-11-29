@@ -5,9 +5,11 @@ import apap.ti._5.Insurance_2306203873_be.restdto.request.policy.CreatePolicyReq
 import apap.ti._5.Insurance_2306203873_be.restdto.request.policy.PayPolicyRequestDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.PolicyResponseDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.FlightBookingSummaryDTO;
+import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.AccommodationBookingSummaryDTO;
 import apap.ti._5.Insurance_2306203873_be.restservice.BookingValidationService;
 import apap.ti._5.Insurance_2306203873_be.restservice.PolicyRestService;
 import apap.ti._5.Insurance_2306203873_be.restclient.FlightBookingClient;
+import apap.ti._5.Insurance_2306203873_be.restclient.AccommodationBookingClient;
 import apap.ti._5.Insurance_2306203873_be.restclient.BillServiceClient;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.PayPolicySummaryDTO;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,6 +41,9 @@ public class PolicyRestController {
 
     @Autowired
     private FlightBookingClient flightBookingClient;
+
+    @Autowired
+    private AccommodationBookingClient accommodationBookingClient;
 
     @Autowired
     private BillServiceClient billServiceClient;
@@ -149,19 +154,64 @@ public class PolicyRestController {
         }
         return false;
     }
+
+    private boolean hasInsuranceProviderRole(Authentication authentication) {
+        if (authentication == null) {
+            return false;
+        }
+        for (GrantedAuthority authority : authentication.getAuthorities()) {
+            if ("ROLE_INSURANCE_PROVIDER".equals(authority.getAuthority())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String getRoleFromAuthentication(Authentication authentication) {
+        if (authentication == null) {
+            return null;
+        }
+        for (GrantedAuthority authority : authentication.getAuthorities()) {
+            String authorityStr = authority.getAuthority();
+            if (authorityStr.startsWith("ROLE_")) {
+                return authorityStr.substring(5); // Remove "ROLE_" prefix
+            }
+        }
+        return null;
+    }
+
     @GetMapping()
     public ResponseEntity<BaseResponseDTO<List<PolicyResponseDTO>>> getAllPolicies(
-            @RequestParam(required = false) String search) {
+            @RequestParam(required = false) String search,
+            Authentication authentication,
+            HttpServletRequest httpServletRequest) {
         BaseResponseDTO<List<PolicyResponseDTO>> response = new BaseResponseDTO<>();
+        
+        // RBAC: hanya Customer, Insurance Provider, dan Superadmin yang boleh mengakses
+        if (!hasCustomerRole(authentication) && 
+            !hasInsuranceProviderRole(authentication) && 
+            !hasSuperadminRole(authentication)) {
+            response.setStatus(HttpStatus.FORBIDDEN.value());
+            response.setMessage("Only customer, insurance provider, or superadmin can view policies");
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+        }
+        
         try {
             // Update expired status sebelum mengambil data (sesuai requirement: setiap kali halaman diakses)
             policyRestService.updateExpiredStatus();
             
+            // Extract userId dan role dari request
+            UUID userIdFromToken = (UUID) httpServletRequest.getAttribute("userId");
+            String userId = userIdFromToken != null ? userIdFromToken.toString() : null;
+            String role = getRoleFromAuthentication(authentication);
+            
             List<PolicyResponseDTO> policies;
             if (search != null) {
-                policies = policyRestService.searchPoliciesById(search);
+                policies = policyRestService.searchPoliciesById(search, userId, role);
             } else {
-                policies = policyRestService.getAllPolicies();
+                policies = policyRestService.getAllPolicies(userId, role);
             }
             response.setStatus(HttpStatus.OK.value());
             response.setMessage("Policies fetched successfully");
@@ -197,21 +247,49 @@ public class PolicyRestController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<BaseResponseDTO<PolicyResponseDTO>> getPolicyDetail(@PathVariable String id) {
+    public ResponseEntity<BaseResponseDTO<PolicyResponseDTO>> getPolicyDetail(
+            @PathVariable String id,
+            Authentication authentication,
+            HttpServletRequest httpServletRequest) {
         BaseResponseDTO<PolicyResponseDTO> response = new BaseResponseDTO<>();
-        PolicyResponseDTO policyResponse = policyRestService.getPolicyById(id);
-        if (policyResponse == null) {
-            response.setStatus(HttpStatus.NOT_FOUND.value());
-            response.setMessage("Policy not found");
+        
+        // RBAC: hanya Customer, Insurance Provider, dan Superadmin yang boleh mengakses
+        if (!hasCustomerRole(authentication) && 
+            !hasInsuranceProviderRole(authentication) && 
+            !hasSuperadminRole(authentication)) {
+            response.setStatus(HttpStatus.FORBIDDEN.value());
+            response.setMessage("Only customer, insurance provider, or superadmin can view policy details");
             response.setTimestamp(new Date());
             response.setData(null);
-            return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
         }
-        response.setStatus(HttpStatus.OK.value());
-        response.setMessage("Policy fetched successfully");
-        response.setTimestamp(new Date());
-        response.setData(policyResponse);
-        return new ResponseEntity<>(response, HttpStatus.OK);
+        
+        try {
+            // Extract userId dan role dari request
+            UUID userIdFromToken = (UUID) httpServletRequest.getAttribute("userId");
+            String userId = userIdFromToken != null ? userIdFromToken.toString() : null;
+            String role = getRoleFromAuthentication(authentication);
+            
+            PolicyResponseDTO policyResponse = policyRestService.getPolicyById(id, userId, role);
+            if (policyResponse == null) {
+                response.setStatus(HttpStatus.NOT_FOUND.value());
+                response.setMessage("Policy not found or you don't have access to this policy");
+                response.setTimestamp(new Date());
+                response.setData(null);
+                return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
+            }
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Policy fetched successfully");
+            response.setTimestamp(new Date());
+            response.setData(policyResponse);
+            return new ResponseEntity<>(response, HttpStatus.OK);
+        } catch (Exception e) {
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Error fetching policy: " + e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
     }
 
     @PostMapping("/pay")
@@ -351,6 +429,72 @@ public class PolicyRestController {
         } catch (Exception e) {
             response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
             response.setMessage("Error fetching flight bookings: " + e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    /**
+     * Proxy endpoint to get accommodation bookings for dropdown in Create Policy page.
+     * For now this simply forwards to accommodation service and returns a minimal summary.
+     */
+    @GetMapping("/accommodation-bookings")
+    public ResponseEntity<BaseResponseDTO<java.util.List<AccommodationBookingSummaryDTO>>> getAccommodationBookingsForPolicy(
+            Authentication authentication,
+            HttpServletRequest request) {
+
+        BaseResponseDTO<java.util.List<AccommodationBookingSummaryDTO>> response = new BaseResponseDTO<>();
+
+        // RBAC: hanya Customer dan Superadmin yang boleh mengakses daftar booking untuk create policy
+        if (!hasCustomerRole(authentication) && !hasSuperadminRole(authentication)) {
+            response.setStatus(HttpStatus.FORBIDDEN.value());
+            response.setMessage("Only customer or superadmin can view their bookings for policy creation");
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+        }
+
+        try {
+            String authHeader = request.getHeader("Authorization");
+            java.util.List<AccommodationBookingClient.AccommodationBookingDTO> bookings =
+                    accommodationBookingClient.getAllBookings(authHeader);
+
+            java.util.List<AccommodationBookingSummaryDTO> summaries = bookings.stream()
+                    .map(b -> {
+                        // Build display code: propertyName - roomName (or roomTypeName if roomName is null)
+                        String code = b.getPropertyName() != null ? b.getPropertyName() : "";
+                        if (b.getRoomName() != null && !b.getRoomName().isBlank()) {
+                            code += " - " + b.getRoomName();
+                        } else if (b.getRoomTypeName() != null && !b.getRoomTypeName().isBlank()) {
+                            code += " - " + b.getRoomTypeName();
+                        }
+                        
+                        return AccommodationBookingSummaryDTO.builder()
+                                .id(b.getBookingID())
+                                .code(code)
+                                .status(b.getStatus())
+                                .statusName(b.getStatusName())
+                                .build();
+                    })
+                    .toList();
+
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Accommodation bookings fetched successfully");
+            response.setTimestamp(new Date());
+            response.setData(summaries);
+
+            return ResponseEntity.status(HttpStatus.OK).body(response);
+
+        } catch (IllegalArgumentException e) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            response.setMessage(e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+        } catch (Exception e) {
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Error fetching accommodation bookings: " + e.getMessage());
             response.setTimestamp(new Date());
             response.setData(null);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);

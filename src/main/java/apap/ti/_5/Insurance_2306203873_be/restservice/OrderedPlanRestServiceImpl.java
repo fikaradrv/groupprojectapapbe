@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class OrderedPlanRestServiceImpl implements OrderedPlanRestService {
@@ -28,20 +29,11 @@ public class OrderedPlanRestServiceImpl implements OrderedPlanRestService {
     @Override
     @Transactional
     public List<OrderedPlan> createOrderedPlans(Policy policy, List<InsurancePlan> insurancePlans) {
-        // Generate base sequence dari count OrderedPlan untuk Policy ini (mirip InsurancePlan yang pakai count())
-        String policyId = policy.getId();
-        long baseCount = orderedPlanRepository.countByPolicyId(policyId);
-        
         List<OrderedPlan> orderedPlans = new ArrayList<>();
 
-        for (int i = 0; i < insurancePlans.size(); i++) {
-            InsurancePlan insurancePlan = insurancePlans.get(i);
-            
-            // Generate OrderedPlan ID: {Policy_ID}-OP{sequence}
-            // Sequence dimulai dari baseCount + 1 + i (untuk multiple OrderedPlan dalam batch yang sama)
-            // Mirip InsurancePlan: count() + 1
-            long sequence = baseCount + 1 + i;
-            String orderedPlanId = policyId + "-OP" + sequence;
+        for (InsurancePlan insurancePlan : insurancePlans) {
+            // Generate OrderedPlan ID menggunakan UUID
+            String orderedPlanId = UUID.randomUUID().toString();
 
             // Hitung expiredDate: startDate + expiredByDays dari InsurancePlan
             LocalDate expiredDate = policy.getStartDate().plusDays(insurancePlan.getExpiredByDays());
@@ -62,11 +54,25 @@ public class OrderedPlanRestServiceImpl implements OrderedPlanRestService {
     }
 
     @Override
-    public OrderedPlanResponseDTO getOrderedPlanById(String id) {
+    public OrderedPlanResponseDTO getOrderedPlanById(String id, String userId, String role) {
         OrderedPlan orderedPlan = orderedPlanRepository.findById(id).orElse(null);
         if (orderedPlan == null) {
             return null;
         }
+
+        // RBAC check: verify user has access to this OrderedPlan
+        if ("SUPERADMIN".equals(role)) {
+            // Superadmin can access all OrderedPlans
+        } else if ("CUSTOMER".equals(role)) {
+            // Customer can only access OrderedPlans with Policy that belongs to them
+            if (orderedPlan.getPolicy() == null || !orderedPlan.getPolicy().getUserId().equals(userId)) {
+                return null; // Access denied
+            }
+        } else {
+            // Unknown role or other roles, deny access
+            return null;
+        }
+
         return mapToResponseDTO(orderedPlan);
     }
 

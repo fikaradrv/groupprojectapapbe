@@ -18,5 +18,6 @@ public interface OrderedPlanRepository extends JpaRepository<OrderedPlan, String
     List<OrderedPlan> findByCreatedAtBetween(LocalDateTime start, LocalDateTime end);
     List<OrderedPlan> findByInsurancePlan_Id(String insurancePlanId);
     List<OrderedPlan> findByInsurancePlan_IdAndExpiredDateAfter(String insurancePlanId, LocalDate date);
+    List<OrderedPlan> findByInsurancePlan_ProviderId(String providerId);
 }
 

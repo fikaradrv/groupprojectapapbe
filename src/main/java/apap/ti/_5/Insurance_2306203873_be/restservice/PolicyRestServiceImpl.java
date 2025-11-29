@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class PolicyRestServiceImpl implements PolicyRestService {
@@ -123,6 +124,48 @@ public class PolicyRestServiceImpl implements PolicyRestService {
     }
 
     @Override
+    public List<PolicyResponseDTO> getAllPolicies(String userId, String role) {
+        List<Policy> policies;
+        
+        if ("SUPERADMIN".equals(role)) {
+            // Superadmin bisa melihat semua policy
+            policies = policyRepository.findAll();
+        } else if ("CUSTOMER".equals(role)) {
+            // Customer hanya bisa melihat policy yang dia buat
+            policies = policyRepository.findByUserId(userId);
+        } else if ("INSURANCE_PROVIDER".equals(role)) {
+            // Insurance Provider bisa melihat policy yang menggunakan insurance plan yang terkait dengan dia
+            // Ambil semua OrderedPlan yang memiliki InsurancePlan dengan providerId yang sama
+            List<OrderedPlan> orderedPlans = orderedPlanRepository.findByInsurancePlan_ProviderId(userId);
+            
+            // Extract unique Policy dari OrderedPlan
+            Set<String> policyIds = new HashSet<>();
+            for (OrderedPlan orderedPlan : orderedPlans) {
+                if (orderedPlan.getPolicy() != null) {
+                    policyIds.add(orderedPlan.getPolicy().getId());
+                }
+            }
+            
+            // Fetch Policy berdasarkan IDs
+            policies = new ArrayList<>();
+            for (String policyId : policyIds) {
+                policyRepository.findById(policyId).ifPresent(policies::add);
+            }
+        } else {
+            // Role tidak dikenal, return empty list
+            policies = new ArrayList<>();
+        }
+        
+        List<PolicyResponseDTO> policyResponseDTOs = new ArrayList<>();
+        for (Policy policy : policies) {
+            // Fetch orderedPlans untuk setiap policy
+            List<OrderedPlan> orderedPlans = orderedPlanRepository.findByPolicyId(policy.getId());
+            policyResponseDTOs.add(mapToResponseDTO(policy, orderedPlans));
+        }
+        return policyResponseDTOs;
+    }
+
+    @Override
     public List<PolicyResponseDTO> searchPoliciesById(String id) {
         List<Policy> policies;
 
@@ -138,6 +181,51 @@ public class PolicyRestServiceImpl implements PolicyRestService {
         List<PolicyResponseDTO> policyResponseDTOs = new ArrayList<>();
         for (Policy policy : policies) {
             // Fetch orderedPlans untuk setiap policy
+            List<OrderedPlan> orderedPlans = orderedPlanRepository.findByPolicyId(policy.getId());
+            policyResponseDTOs.add(mapToResponseDTO(policy, orderedPlans));
+        }
+        return policyResponseDTOs;
+    }
+
+    @Override
+    public List<PolicyResponseDTO> searchPoliciesById(String id, String userId, String role) {
+        List<Policy> allFilteredPolicies;
+        
+        // First, get policies based on role (same logic as getAllPolicies)
+        if ("SUPERADMIN".equals(role)) {
+            allFilteredPolicies = policyRepository.findAll();
+        } else if ("CUSTOMER".equals(role)) {
+            allFilteredPolicies = policyRepository.findByUserId(userId);
+        } else if ("INSURANCE_PROVIDER".equals(role)) {
+            List<OrderedPlan> orderedPlans = orderedPlanRepository.findByInsurancePlan_ProviderId(userId);
+            Set<String> policyIds = new HashSet<>();
+            for (OrderedPlan orderedPlan : orderedPlans) {
+                if (orderedPlan.getPolicy() != null) {
+                    policyIds.add(orderedPlan.getPolicy().getId());
+                }
+            }
+            allFilteredPolicies = new ArrayList<>();
+            for (String policyId : policyIds) {
+                policyRepository.findById(policyId).ifPresent(allFilteredPolicies::add);
+            }
+        } else {
+            allFilteredPolicies = new ArrayList<>();
+        }
+        
+        // Then filter by search term if provided
+        List<Policy> policies;
+        if (id == null || id.trim().isEmpty()) {
+            policies = allFilteredPolicies;
+        } else {
+            String searchTerm = id.trim().toLowerCase();
+            policies = allFilteredPolicies.stream()
+                    .filter(policy -> policy.getId().toLowerCase().contains(searchTerm))
+                    .collect(Collectors.toList());
+        }
+
+        // Convert to DTOs
+        List<PolicyResponseDTO> policyResponseDTOs = new ArrayList<>();
+        for (Policy policy : policies) {
             List<OrderedPlan> orderedPlans = orderedPlanRepository.findByPolicyId(policy.getId());
             policyResponseDTOs.add(mapToResponseDTO(policy, orderedPlans));
         }
@@ -218,12 +306,42 @@ public class PolicyRestServiceImpl implements PolicyRestService {
     }
 
     @Override
-    public PolicyResponseDTO getPolicyById(String id) {
+    public PolicyResponseDTO getPolicyById(String id, String userId, String role) {
         Policy policy = policyRepository.findById(id).orElse(null);
         if (policy == null) {
             return null;
         }
-        return mapToResponseDTO(policy, policy.getOrderedPlans() != null ? policy.getOrderedPlans() : new ArrayList<>());
+
+        // RBAC check: verify user has access to this policy
+        if ("SUPERADMIN".equals(role)) {
+            // Superadmin can access all policies
+        } else if ("CUSTOMER".equals(role)) {
+            // Customer can only access policies they created
+            if (!policy.getUserId().equals(userId)) {
+                return null; // Access denied
+            }
+        } else if ("INSURANCE_PROVIDER".equals(role)) {
+            // Insurance Provider can only access policies that use their insurance plans
+            List<OrderedPlan> orderedPlans = orderedPlanRepository.findByPolicyId(policy.getId());
+            boolean hasAccess = false;
+            for (OrderedPlan orderedPlan : orderedPlans) {
+                if (orderedPlan.getInsurancePlan() != null && 
+                    orderedPlan.getInsurancePlan().getProviderId().equals(userId)) {
+                    hasAccess = true;
+                    break;
+                }
+            }
+            if (!hasAccess) {
+                return null; // Access denied
+            }
+        } else {
+            // Unknown role, deny access
+            return null;
+        }
+
+        // User has access, return policy
+        List<OrderedPlan> orderedPlans = orderedPlanRepository.findByPolicyId(policy.getId());
+        return mapToResponseDTO(policy, orderedPlans);
     }
 
     @Override

@@ -22,7 +22,7 @@ public class StatisticsRestServiceImpl implements StatisticsRestService {
     private OrderedPlanRepository orderedPlanRepository;
 
     @Override
-    public OrderedPlanStatisticsResponseDTO getOrderedPlanStatistics(int months, String service) {
+    public OrderedPlanStatisticsResponseDTO getOrderedPlanStatistics(int months, String service, String userId, String role) {
         if (months != 3 && months != 6 && months != 12) {
             months = 3;
         }
@@ -32,7 +32,21 @@ public class StatisticsRestServiceImpl implements StatisticsRestService {
         LocalDateTime startDateTime = startDate.atStartOfDay();
         LocalDateTime endDateTime = today.withDayOfMonth(today.lengthOfMonth()).atTime(23,59,59);
 
-        List<OrderedPlan> inRange = orderedPlanRepository.findByCreatedAtBetween(startDateTime, endDateTime);
+        // RBAC: Filter OrderedPlans berdasarkan role
+        List<OrderedPlan> inRange;
+        if ("SUPERADMIN".equals(role)) {
+            // Superadmin bisa melihat semua OrderedPlans
+            inRange = orderedPlanRepository.findByCreatedAtBetween(startDateTime, endDateTime);
+        } else if ("INSURANCE_PROVIDER".equals(role)) {
+            // Insurance Provider hanya bisa melihat OrderedPlans yang memiliki InsurancePlan dengan providerId yang sama
+            List<OrderedPlan> allOrderedPlans = orderedPlanRepository.findByCreatedAtBetween(startDateTime, endDateTime);
+            inRange = allOrderedPlans.stream()
+                    .filter(op -> op.getInsurancePlan() != null && op.getInsurancePlan().getProviderId().equals(userId))
+                    .collect(Collectors.toList());
+        } else {
+            // Role tidak dikenal, return empty list
+            inRange = new ArrayList<>();
+        }
 
         // Filter by service if not ALL
         List<OrderedPlan> filtered = inRange;

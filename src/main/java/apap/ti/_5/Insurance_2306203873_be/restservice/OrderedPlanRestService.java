@@ -9,6 +9,6 @@ import java.util.List;
 public interface OrderedPlanRestService {
     List<OrderedPlan> createOrderedPlans(Policy policy, List<InsurancePlan> insurancePlans);
     OrderedPlanResponseDTO mapToResponseDTO(OrderedPlan orderedPlan);
-    OrderedPlanResponseDTO getOrderedPlanById(String id);
+    OrderedPlanResponseDTO getOrderedPlanById(String id, String userId, String role);
 }
 

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -30,10 +31,23 @@ public class ClaimRestServiceImpl implements ClaimRestService {
     private PolicyRepository policyRepository;
 
     @Override
-    public ClaimResponseDTO createClaim(CreateClaimRequestDTO createClaimRequestDTO) {
+    public ClaimResponseDTO createClaim(CreateClaimRequestDTO createClaimRequestDTO, String userId, String role) {
         // Step 1: Validasi dan ambil OrderedPlan
         OrderedPlan orderedPlan = orderedPlanRepository.findById(createClaimRequestDTO.getOrderedPlanId())
                 .orElseThrow(() -> new IllegalArgumentException("Ordered Plan with ID " + createClaimRequestDTO.getOrderedPlanId() + " not found"));
+
+        // Step 1.5: RBAC check - verify user has access to create claim for this OrderedPlan
+        if ("SUPERADMIN".equals(role)) {
+            // Superadmin can create claim for all OrderedPlans
+        } else if ("CUSTOMER".equals(role)) {
+            // Customer can only create claim for OrderedPlans with Policy that belongs to them
+            if (orderedPlan.getPolicy() == null || !orderedPlan.getPolicy().getUserId().equals(userId)) {
+                throw new IllegalArgumentException("You don't have access to create claim for this Ordered Plan. You can only create claims for Ordered Plans from your own policies.");
+            }
+        } else {
+            // Unknown role or other roles, deny access
+            throw new IllegalArgumentException("You don't have permission to create claims");
+        }
 
         // Step 2: Validasi apakah OrderedPlan sudah expired
         LocalDate today = LocalDate.now();
@@ -70,13 +84,10 @@ public class ClaimRestServiceImpl implements ClaimRestService {
             throw new IllegalArgumentException("Cannot create new claim: Ordered Plan must be in PAID status to create a claim. Current status: " + orderedPlan.getStatus());
         }
 
-        // Step 6: Count claims per orderedPlanId
-        long count = claimRepository.countByOrderedPlan_Id(createClaimRequestDTO.getOrderedPlanId());
+        // Step 6: Generate Claim ID menggunakan UUID
+        String claimId = UUID.randomUUID().toString();
 
-        // Step 7: Generate Claim ID dengan format: {orderedPlanId}-CLAIM{count+1}
-        String claimId = createClaimRequestDTO.getOrderedPlanId() + "-CLAIM" + (count + 1);
-
-        // Step 8: Buat entity Claim dari DTO
+        // Step 7: Buat entity Claim dari DTO
         Claim claim = Claim.builder()
                 .id(claimId)
                 .orderedPlan(orderedPlan)
@@ -96,10 +107,25 @@ public class ClaimRestServiceImpl implements ClaimRestService {
     }
 
     @Override
-    public ClaimResponseDTO processClaim(ProcessClaimRequestDTO processClaimRequestDTO) {
+    public ClaimResponseDTO processClaim(ProcessClaimRequestDTO processClaimRequestDTO, String userId, String role) {
         // Step 1: Validasi dan ambil Claim
         Claim claim = claimRepository.findById(processClaimRequestDTO.getClaimId())
                 .orElseThrow(() -> new IllegalArgumentException("Claim with ID " + processClaimRequestDTO.getClaimId() + " not found"));
+
+        // Step 1.5: RBAC check - verify user has access to process this claim
+        if ("SUPERADMIN".equals(role)) {
+            // Superadmin can process all claims
+        } else if ("INSURANCE_PROVIDER".equals(role)) {
+            // Insurance Provider can only process claims for OrderedPlans that have InsurancePlan with providerId that matches
+            OrderedPlan orderedPlan = claim.getOrderedPlan();
+            if (orderedPlan == null || orderedPlan.getInsurancePlan() == null || 
+                !orderedPlan.getInsurancePlan().getProviderId().equals(userId)) {
+                throw new IllegalArgumentException("You don't have access to process this claim. You can only process claims for Ordered Plans from your own insurance plans.");
+            }
+        } else {
+            // Unknown role or other roles, deny access
+            throw new IllegalArgumentException("You don't have permission to process claims");
+        }
 
         // Step 2: Validasi claim status harus WAITING_FOR_REVIEW
         if (!"WAITING_FOR_REVIEW".equals(claim.getStatus())) {
@@ -201,27 +227,57 @@ public class ClaimRestServiceImpl implements ClaimRestService {
     }
 
     @Override
-    public List<ClaimResponseDTO> getAllClaims(String status, String insurancePlanId) {
-        List<Claim> claims;
+    public List<ClaimResponseDTO> getAllClaims(String status, String insurancePlanId, String userId, String role) {
+        List<Claim> allClaims;
         
-        // Filter berdasarkan status dan insurancePlanId jika keduanya ada
-        if (status != null && !status.isEmpty() && insurancePlanId != null && !insurancePlanId.isEmpty()) {
-            claims = claimRepository.findByStatusAndOrderedPlan_InsurancePlan_Id(status, insurancePlanId);
-        }
-        // Filter berdasarkan status saja
-        else if (status != null && !status.isEmpty()) {
-            claims = claimRepository.findByStatus(status);
-        }
-        // Filter berdasarkan insurancePlanId saja
-        else if (insurancePlanId != null && !insurancePlanId.isEmpty()) {
-            claims = claimRepository.findByOrderedPlan_InsurancePlan_Id(insurancePlanId);
-        }
-        // Tidak ada filter, return semua
-        else {
-            claims = claimRepository.findAll();
+        // RBAC: Filter claims berdasarkan role
+        if ("SUPERADMIN".equals(role)) {
+            // Superadmin bisa melihat semua claim
+            allClaims = claimRepository.findAll();
+        } else if ("INSURANCE_PROVIDER".equals(role)) {
+            // Insurance Provider bisa melihat claim untuk OrderedPlans yang memiliki InsurancePlan dengan providerId yang sama
+            // Ambil semua OrderedPlan yang memiliki InsurancePlan dengan providerId yang sama
+            List<apap.ti._5.Insurance_2306203873_be.model.OrderedPlan> orderedPlans = 
+                    orderedPlanRepository.findByInsurancePlan_ProviderId(userId);
+            
+            // Extract semua Claim dari OrderedPlans tersebut
+            allClaims = new java.util.ArrayList<>();
+            for (apap.ti._5.Insurance_2306203873_be.model.OrderedPlan orderedPlan : orderedPlans) {
+                if (orderedPlan.getClaims() != null) {
+                    allClaims.addAll(orderedPlan.getClaims());
+                }
+            }
+        } else {
+            // Role tidak dikenal atau tidak memiliki akses, return empty list
+            allClaims = new java.util.ArrayList<>();
         }
         
-        return claims.stream()
+        // Apply filter berdasarkan status dan insurancePlanId (jika ada)
+        List<Claim> filteredClaims = allClaims;
+        
+        if (status != null && !status.isEmpty()) {
+            filteredClaims = filteredClaims.stream()
+                    .filter(claim -> status.equals(claim.getStatus()))
+                    .collect(Collectors.toList());
+        }
+        
+        if (insurancePlanId != null && !insurancePlanId.isEmpty()) {
+            filteredClaims = filteredClaims.stream()
+                    .filter(claim -> insurancePlanId.equals(claim.getOrderedPlan().getInsurancePlan().getId()))
+                    .collect(Collectors.toList());
+        }
+        
+        // Sort by createdAt descending (terbaru dulu)
+        filteredClaims = filteredClaims.stream()
+                .sorted((c1, c2) -> {
+                    if (c1.getCreatedAt() == null && c2.getCreatedAt() == null) return 0;
+                    if (c1.getCreatedAt() == null) return 1;
+                    if (c2.getCreatedAt() == null) return -1;
+                    return c2.getCreatedAt().compareTo(c1.getCreatedAt());
+                })
+                .collect(Collectors.toList());
+        
+        return filteredClaims.stream()
                 .map(this::mapClaimToResponseDTO)
                 .collect(Collectors.toList());
     }
