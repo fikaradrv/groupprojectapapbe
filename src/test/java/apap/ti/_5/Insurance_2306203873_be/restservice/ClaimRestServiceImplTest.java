@@ -43,13 +43,16 @@ public class ClaimRestServiceImplTest {
         op.setId("POL1-OP1");
         op.setStatus("ORDERED");
         op.setExpiredDate(LocalDate.now().plusDays(5));
+        Policy policy = new Policy();
+        policy.setUserId("USER1");
+        op.setPolicy(policy);
         when(orderedPlanRepository.findById("POL1-OP1")).thenReturn(Optional.of(op));
 
         CreateClaimRequestDTO req = new CreateClaimRequestDTO();
         req.setOrderedPlanId("POL1-OP1");
         req.setProof("p");
 
-        assertThrows(IllegalArgumentException.class, () -> service.createClaim(req));
+        assertThrows(IllegalArgumentException.class, () -> service.createClaim(req, "USER1", "CUSTOMER"));
     }
 
     @Test
@@ -58,13 +61,16 @@ public class ClaimRestServiceImplTest {
         op.setId("POL1-OP1");
         op.setStatus("PAID");
         op.setExpiredDate(LocalDate.now().plusDays(5));
+        Policy policy = new Policy();
+        policy.setId("POL1");
+        policy.setUserId("USER1");
+        op.setPolicy(policy);
         InsurancePlan plan = new InsurancePlan();
         plan.setId("INS1");
         plan.setPlanName("Plan 1");
         op.setInsurancePlan(plan);
         when(orderedPlanRepository.findById("POL1-OP1")).thenReturn(Optional.of(op));
         when(claimRepository.existsByOrderedPlan_IdAndStatus(any(), any())).thenReturn(false);
-        when(claimRepository.countByOrderedPlan_Id(any())).thenReturn(0L);
         when(claimRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(orderedPlanRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -72,9 +78,9 @@ public class ClaimRestServiceImplTest {
         req.setOrderedPlanId("POL1-OP1");
         req.setProof("proof");
 
-        ClaimResponseDTO result = service.createClaim(req);
+        ClaimResponseDTO result = service.createClaim(req, "USER1", "CUSTOMER");
         assertNotNull(result);
-        assertTrue(result.getId().contains("POL1-OP1-CLAIM"));
+        assertNotNull(result.getId());
     }
 
     @Test
@@ -83,6 +89,9 @@ public class ClaimRestServiceImplTest {
         op.setId("POL1-OP1");
         op.setStatus("EXPIRED");
         op.setExpiredDate(LocalDate.now().minusDays(5));
+        Policy policy = new Policy();
+        policy.setUserId("USER1");
+        op.setPolicy(policy);
         when(orderedPlanRepository.findById("POL1-OP1")).thenReturn(Optional.of(op));
         when(claimRepository.existsByOrderedPlan_IdAndStatus(any(), any())).thenReturn(false);
 
@@ -90,7 +99,7 @@ public class ClaimRestServiceImplTest {
         req.setOrderedPlanId("POL1-OP1");
         req.setProof("p");
 
-        assertThrows(IllegalArgumentException.class, () -> service.createClaim(req));
+        assertThrows(IllegalArgumentException.class, () -> service.createClaim(req, "USER1", "CUSTOMER"));
     }
 
     @Test
@@ -99,6 +108,9 @@ public class ClaimRestServiceImplTest {
         op.setId("POL1-OP1");
         op.setStatus("PAID");
         op.setExpiredDate(LocalDate.now().plusDays(5));
+        Policy policy = new Policy();
+        policy.setUserId("USER1");
+        op.setPolicy(policy);
         when(orderedPlanRepository.findById("POL1-OP1")).thenReturn(Optional.of(op));
         when(claimRepository.existsByOrderedPlan_IdAndStatus("POL1-OP1", "WAITING_FOR_REVIEW")).thenReturn(true);
 
@@ -106,11 +118,206 @@ public class ClaimRestServiceImplTest {
         req.setOrderedPlanId("POL1-OP1");
         req.setProof("p");
 
-        assertThrows(IllegalArgumentException.class, () -> service.createClaim(req));
+        assertThrows(IllegalArgumentException.class, () -> service.createClaim(req, "USER1", "CUSTOMER"));
     }
 
     @Test
     void processClaim_whenAccept_updatesStatus() {
+        Claim claim = new Claim();
+        claim.setId("POL1-OP1-CLAIM1");
+        claim.setStatus("WAITING_FOR_REVIEW");
+        OrderedPlan op = new OrderedPlan();
+        op.setId("POL1-OP1");
+        op.setStatus("PAID");
+        Policy policy = new Policy();
+        policy.setId("POL1");
+        policy.setStatus("PAID");
+        op.setPolicy(policy);
+        claim.setOrderedPlan(op);
+        InsurancePlan plan = new InsurancePlan();
+        plan.setId("INS1");
+        plan.setPlanName("Plan 1");
+        plan.setProviderId("PROVIDER1");
+        op.setInsurancePlan(plan);
+
+        when(claimRepository.findById("POL1-OP1-CLAIM1")).thenReturn(Optional.of(claim));
+        when(claimRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(orderedPlanRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(orderedPlanRepository.findByPolicyId(any())).thenReturn(List.of(op));
+        when(policyRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        ProcessClaimRequestDTO req = new ProcessClaimRequestDTO();
+        req.setClaimId("POL1-OP1-CLAIM1");
+        req.setDecision("ACCEPT");
+        req.setAcceptanceNote("Note");
+
+        ClaimResponseDTO result = service.processClaim(req, "PROVIDER1", "INSURANCE_PROVIDER");
+        assertNotNull(result);
+        assertEquals("ACCEPTED", result.getStatus());
+    }
+
+    @Test
+    void processClaim_whenReject_lessThan3_updatesToPaid() {
+        Claim claim = new Claim();
+        claim.setId("POL1-OP1-CLAIM1");
+        claim.setStatus("WAITING_FOR_REVIEW");
+        OrderedPlan op = new OrderedPlan();
+        op.setId("POL1-OP1");
+        op.setStatus("PAID");
+        op.setPolicy(new Policy());
+        claim.setOrderedPlan(op);
+        InsurancePlan plan = new InsurancePlan();
+        plan.setId("INS1");
+        plan.setPlanName("Plan 1");
+        plan.setProviderId("PROVIDER1");
+        op.setInsurancePlan(plan);
+
+        when(claimRepository.findById("POL1-OP1-CLAIM1")).thenReturn(Optional.of(claim));
+        when(claimRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(claimRepository.countByOrderedPlan_IdAndStatus(any(), any())).thenReturn(1L);
+        when(orderedPlanRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        ProcessClaimRequestDTO req = new ProcessClaimRequestDTO();
+        req.setClaimId("POL1-OP1-CLAIM1");
+        req.setDecision("REJECT");
+        req.setRejectionReason("Reason");
+        req.setRejectionDescription("Desc");
+
+        ClaimResponseDTO result = service.processClaim(req, "PROVIDER1", "INSURANCE_PROVIDER");
+        assertNotNull(result);
+        assertEquals("REJECTED", result.getStatus());
+    }
+
+    @Test
+    void processClaim_whenReject_3Times_updatesToRejected() {
+        Claim claim = new Claim();
+        claim.setId("POL1-OP1-CLAIM1");
+        claim.setStatus("WAITING_FOR_REVIEW");
+        OrderedPlan op = new OrderedPlan();
+        op.setId("POL1-OP1");
+        op.setStatus("PAID");
+        op.setPolicy(new Policy());
+        claim.setOrderedPlan(op);
+        InsurancePlan plan = new InsurancePlan();
+        plan.setId("INS1");
+        plan.setPlanName("Plan 1");
+        plan.setProviderId("PROVIDER1");
+        op.setInsurancePlan(plan);
+
+        when(claimRepository.findById("POL1-OP1-CLAIM1")).thenReturn(Optional.of(claim));
+        when(claimRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(claimRepository.countByOrderedPlan_IdAndStatus(any(), any())).thenReturn(3L);
+        when(orderedPlanRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        ProcessClaimRequestDTO req = new ProcessClaimRequestDTO();
+        req.setClaimId("POL1-OP1-CLAIM1");
+        req.setDecision("REJECT");
+        req.setRejectionReason("Reason");
+        req.setRejectionDescription("Desc");
+
+        ClaimResponseDTO result = service.processClaim(req, "PROVIDER1", "INSURANCE_PROVIDER");
+        assertNotNull(result);
+        assertEquals("REJECTED", result.getStatus());
+    }
+
+    @Test
+    void getAllClaims_withNoFilters_returnsAll() {
+        Claim claim = new Claim();
+        claim.setId("POL1-OP1-CLAIM1");
+        claim.setStatus("WAITING_FOR_REVIEW");
+        OrderedPlan op = new OrderedPlan();
+        InsurancePlan plan = new InsurancePlan();
+        plan.setId("INS1");
+        plan.setPlanName("Plan 1");
+        op.setInsurancePlan(plan);
+        claim.setOrderedPlan(op);
+        when(claimRepository.findAll()).thenReturn(List.of(claim));
+
+        List<ClaimResponseDTO> result = service.getAllClaims(null, null, null, "SUPERADMIN");
+        assertEquals(1, result.size());
+    }
+
+    @Test
+    void getAllClaims_withStatusFilter_returnsFiltered() {
+        Claim claim = new Claim();
+        claim.setStatus("WAITING_FOR_REVIEW");
+        OrderedPlan op = new OrderedPlan();
+        InsurancePlan plan = new InsurancePlan();
+        plan.setId("INS1");
+        plan.setPlanName("Plan 1");
+        op.setInsurancePlan(plan);
+        claim.setOrderedPlan(op);
+        when(claimRepository.findAll()).thenReturn(List.of(claim));
+
+        List<ClaimResponseDTO> result = service.getAllClaims("WAITING_FOR_REVIEW", null, null, "SUPERADMIN");
+        assertEquals(1, result.size());
+    }
+
+    @Test
+    void getAllClaims_withInsuranceProviderRole_returnsFiltered() {
+        Claim claim = new Claim();
+        claim.setId("POL1-OP1-CLAIM1");
+        claim.setStatus("WAITING_FOR_REVIEW");
+        OrderedPlan op = new OrderedPlan();
+        InsurancePlan plan = new InsurancePlan();
+        plan.setId("INS1");
+        plan.setPlanName("Plan 1");
+        plan.setProviderId("PROVIDER1");
+        op.setInsurancePlan(plan);
+        claim.setOrderedPlan(op);
+        op.setClaims(List.of(claim));
+        when(orderedPlanRepository.findByInsurancePlan_ProviderId("PROVIDER1")).thenReturn(List.of(op));
+
+        List<ClaimResponseDTO> result = service.getAllClaims(null, null, "PROVIDER1", "INSURANCE_PROVIDER");
+        assertEquals(1, result.size());
+    }
+
+    @Test
+    void createClaim_withSuperadminRole_createsSuccessfully() {
+        OrderedPlan op = new OrderedPlan();
+        op.setId("POL1-OP1");
+        op.setStatus("PAID");
+        op.setExpiredDate(LocalDate.now().plusDays(5));
+        Policy policy = new Policy();
+        policy.setUserId("USER1");
+        op.setPolicy(policy);
+        InsurancePlan plan = new InsurancePlan();
+        plan.setId("INS1");
+        plan.setPlanName("Plan 1");
+        op.setInsurancePlan(plan);
+        when(orderedPlanRepository.findById("POL1-OP1")).thenReturn(Optional.of(op));
+        when(claimRepository.existsByOrderedPlan_IdAndStatus(any(), any())).thenReturn(false);
+        when(claimRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(orderedPlanRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        CreateClaimRequestDTO req = new CreateClaimRequestDTO();
+        req.setOrderedPlanId("POL1-OP1");
+        req.setProof("proof");
+
+        ClaimResponseDTO result = service.createClaim(req, null, "SUPERADMIN");
+        assertNotNull(result);
+    }
+
+    @Test
+    void createClaim_withCustomerRole_deniesAccessForOtherUserPolicy() {
+        OrderedPlan op = new OrderedPlan();
+        op.setId("POL1-OP1");
+        op.setStatus("PAID");
+        op.setExpiredDate(LocalDate.now().plusDays(5));
+        Policy policy = new Policy();
+        policy.setUserId("USER2");
+        op.setPolicy(policy);
+        when(orderedPlanRepository.findById("POL1-OP1")).thenReturn(Optional.of(op));
+
+        CreateClaimRequestDTO req = new CreateClaimRequestDTO();
+        req.setOrderedPlanId("POL1-OP1");
+        req.setProof("proof");
+
+        assertThrows(IllegalArgumentException.class, () -> service.createClaim(req, "USER1", "CUSTOMER"));
+    }
+
+    @Test
+    void processClaim_withSuperadminRole_processesSuccessfully() {
         Claim claim = new Claim();
         claim.setId("POL1-OP1-CLAIM1");
         claim.setStatus("WAITING_FOR_REVIEW");
@@ -138,103 +345,33 @@ public class ClaimRestServiceImplTest {
         req.setDecision("ACCEPT");
         req.setAcceptanceNote("Note");
 
-        ClaimResponseDTO result = service.processClaim(req);
+        ClaimResponseDTO result = service.processClaim(req, null, "SUPERADMIN");
         assertNotNull(result);
         assertEquals("ACCEPTED", result.getStatus());
     }
 
     @Test
-    void processClaim_whenReject_lessThan3_updatesToPaid() {
+    void processClaim_withInsuranceProviderRole_deniesAccessForOtherProvider() {
         Claim claim = new Claim();
         claim.setId("POL1-OP1-CLAIM1");
         claim.setStatus("WAITING_FOR_REVIEW");
         OrderedPlan op = new OrderedPlan();
         op.setId("POL1-OP1");
         op.setStatus("PAID");
-        op.setPolicy(new Policy());
         claim.setOrderedPlan(op);
         InsurancePlan plan = new InsurancePlan();
         plan.setId("INS1");
-        plan.setPlanName("Plan 1");
+        plan.setProviderId("PROVIDER2");
         op.setInsurancePlan(plan);
 
         when(claimRepository.findById("POL1-OP1-CLAIM1")).thenReturn(Optional.of(claim));
-        when(claimRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(claimRepository.countByOrderedPlan_IdAndStatus(any(), any())).thenReturn(1L);
-        when(orderedPlanRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         ProcessClaimRequestDTO req = new ProcessClaimRequestDTO();
         req.setClaimId("POL1-OP1-CLAIM1");
-        req.setDecision("REJECT");
-        req.setRejectionReason("Reason");
-        req.setRejectionDescription("Desc");
+        req.setDecision("ACCEPT");
+        req.setAcceptanceNote("Note");
 
-        ClaimResponseDTO result = service.processClaim(req);
-        assertNotNull(result);
-        assertEquals("REJECTED", result.getStatus());
-    }
-
-    @Test
-    void processClaim_whenReject_3Times_updatesToRejected() {
-        Claim claim = new Claim();
-        claim.setId("POL1-OP1-CLAIM1");
-        claim.setStatus("WAITING_FOR_REVIEW");
-        OrderedPlan op = new OrderedPlan();
-        op.setId("POL1-OP1");
-        op.setStatus("PAID");
-        op.setPolicy(new Policy());
-        claim.setOrderedPlan(op);
-        InsurancePlan plan = new InsurancePlan();
-        plan.setId("INS1");
-        plan.setPlanName("Plan 1");
-        op.setInsurancePlan(plan);
-
-        when(claimRepository.findById("POL1-OP1-CLAIM1")).thenReturn(Optional.of(claim));
-        when(claimRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(claimRepository.countByOrderedPlan_IdAndStatus(any(), any())).thenReturn(3L);
-        when(orderedPlanRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-
-        ProcessClaimRequestDTO req = new ProcessClaimRequestDTO();
-        req.setClaimId("POL1-OP1-CLAIM1");
-        req.setDecision("REJECT");
-        req.setRejectionReason("Reason");
-        req.setRejectionDescription("Desc");
-
-        ClaimResponseDTO result = service.processClaim(req);
-        assertNotNull(result);
-        assertEquals("REJECTED", result.getStatus());
-    }
-
-    @Test
-    void getAllClaims_withNoFilters_returnsAll() {
-        Claim claim = new Claim();
-        claim.setId("POL1-OP1-CLAIM1");
-        OrderedPlan op = new OrderedPlan();
-        InsurancePlan plan = new InsurancePlan();
-        plan.setId("INS1");
-        plan.setPlanName("Plan 1");
-        op.setInsurancePlan(plan);
-        claim.setOrderedPlan(op);
-        when(claimRepository.findAll()).thenReturn(List.of(claim));
-
-        List<ClaimResponseDTO> result = service.getAllClaims(null, null);
-        assertEquals(1, result.size());
-    }
-
-    @Test
-    void getAllClaims_withStatusFilter_returnsFiltered() {
-        Claim claim = new Claim();
-        claim.setStatus("WAITING_FOR_REVIEW");
-        OrderedPlan op = new OrderedPlan();
-        InsurancePlan plan = new InsurancePlan();
-        plan.setId("INS1");
-        plan.setPlanName("Plan 1");
-        op.setInsurancePlan(plan);
-        claim.setOrderedPlan(op);
-        when(claimRepository.findByStatus("WAITING_FOR_REVIEW")).thenReturn(List.of(claim));
-
-        List<ClaimResponseDTO> result = service.getAllClaims("WAITING_FOR_REVIEW", null);
-        assertEquals(1, result.size());
+        assertThrows(IllegalArgumentException.class, () -> service.processClaim(req, "PROVIDER1", "INSURANCE_PROVIDER"));
     }
 
     @Test

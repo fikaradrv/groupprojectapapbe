@@ -29,3 +29,7 @@ flight:
 accommodation:
   service:
     base-url: ${ACCOMMODATION_SERVICE_BASE_URL:http://localhost:8084}
+
+vehicle-rental:
+  service:
+    base-url: ${VEHICLE_RENTAL_SERVICE_BASE_URL:http://localhost:8085}

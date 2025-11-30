@@ -3,6 +3,7 @@ package apap.ti._5.Insurance_2306203873_be.restservice;
 import apap.ti._5.Insurance_2306203873_be.model.InsurancePlan;
 import apap.ti._5.Insurance_2306203873_be.model.ServiceEnum;
 import apap.ti._5.Insurance_2306203873_be.repository.InsurancePlanRepository;
+import apap.ti._5.Insurance_2306203873_be.repository.OrderedPlanRepository;
 import apap.ti._5.Insurance_2306203873_be.restdto.request.insuranceplan.CreateInsurancePlanRequestDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.request.insuranceplan.UpdateInsurancePlanRequestDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.request.insuranceplan.DeleteInsurancePlanRequestDTO;
@@ -18,6 +19,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -25,6 +27,9 @@ public class InsurancePlanRestServiceImplTest {
 
     @Mock
     private InsurancePlanRepository insurancePlanRepository;
+
+    @Mock
+    private OrderedPlanRepository orderedPlanRepository;
 
     @InjectMocks
     private InsurancePlanRestServiceImpl service;
@@ -35,7 +40,6 @@ public class InsurancePlanRestServiceImplTest {
         when(insurancePlanRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         CreateInsurancePlanRequestDTO dto = new CreateInsurancePlanRequestDTO();
-        dto.setProviderId("PROV1");
         dto.setPlanName("Plan 1");
         dto.setPrice(100000);
         dto.setCoverage(500000);
@@ -43,9 +47,10 @@ public class InsurancePlanRestServiceImplTest {
         dto.setApplicableService(List.of(ServiceEnum.FLIGHT));
         dto.setExpiredByDays(30);
 
-        InsurancePlanResponseDTO result = service.createInsurancePlan(dto);
+        InsurancePlanResponseDTO result = service.createInsurancePlan(dto, "PROV1");
         assertNotNull(result);
         assertEquals("INS1", result.getId());
+        assertEquals("PROV1", result.getProviderId());
     }
 
     @Test
@@ -136,6 +141,7 @@ public class InsurancePlanRestServiceImplTest {
         InsurancePlan plan = new InsurancePlan();
         plan.setId("INS1");
         when(insurancePlanRepository.findByIdAndDeletedAtIsNull("INS1")).thenReturn(Optional.of(plan));
+        when(orderedPlanRepository.findByInsurancePlan_IdAndExpiredDateAfter(eq("INS1"), any(java.time.LocalDate.class))).thenReturn(List.of());
         when(insurancePlanRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         DeleteInsurancePlanRequestDTO dto = new DeleteInsurancePlanRequestDTO();

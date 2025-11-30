@@ -6,10 +6,12 @@ import apap.ti._5.Insurance_2306203873_be.restdto.request.policy.PayPolicyReques
 import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.PolicyResponseDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.FlightBookingSummaryDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.AccommodationBookingSummaryDTO;
+import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.VehicleRentalBookingSummaryDTO;
 import apap.ti._5.Insurance_2306203873_be.restservice.BookingValidationService;
 import apap.ti._5.Insurance_2306203873_be.restservice.PolicyRestService;
 import apap.ti._5.Insurance_2306203873_be.restclient.FlightBookingClient;
 import apap.ti._5.Insurance_2306203873_be.restclient.AccommodationBookingClient;
+import apap.ti._5.Insurance_2306203873_be.restclient.VehicleRentalBookingClient;
 import apap.ti._5.Insurance_2306203873_be.restclient.BillServiceClient;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.PayPolicySummaryDTO;
 import jakarta.servlet.http.HttpServletRequest;
@@ -44,6 +46,9 @@ public class PolicyRestController {
 
     @Autowired
     private AccommodationBookingClient accommodationBookingClient;
+
+    @Autowired
+    private VehicleRentalBookingClient vehicleRentalBookingClient;
 
     @Autowired
     private BillServiceClient billServiceClient;
@@ -495,6 +500,77 @@ public class PolicyRestController {
         } catch (Exception e) {
             response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
             response.setMessage("Error fetching accommodation bookings: " + e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    /**
+     * Proxy endpoint to get vehicle rental bookings for dropdown in Create Policy page.
+     * For now this simply forwards to vehicle rental service and returns a minimal summary.
+     */
+    @GetMapping("/vehicle-rental-bookings")
+    public ResponseEntity<BaseResponseDTO<java.util.List<VehicleRentalBookingSummaryDTO>>> getVehicleRentalBookingsForPolicy(
+            Authentication authentication,
+            HttpServletRequest request) {
+
+        BaseResponseDTO<java.util.List<VehicleRentalBookingSummaryDTO>> response = new BaseResponseDTO<>();
+
+        // RBAC: hanya Customer dan Superadmin yang boleh mengakses daftar booking untuk create policy
+        if (!hasCustomerRole(authentication) && !hasSuperadminRole(authentication)) {
+            response.setStatus(HttpStatus.FORBIDDEN.value());
+            response.setMessage("Only customer or superadmin can view their bookings for policy creation");
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+        }
+
+        try {
+            String authHeader = request.getHeader("Authorization");
+            java.util.List<VehicleRentalBookingClient.VehicleRentalBookingDTO> bookings =
+                    vehicleRentalBookingClient.getAllBookings(authHeader);
+
+            java.util.List<VehicleRentalBookingSummaryDTO> summaries = bookings.stream()
+                    .map(b -> {
+                        // Build display code: vehicleId or vehicle info (brand - model) if available
+                        String code = b.getVehicleId() != null ? b.getVehicleId() : "";
+                        if (b.getVehicle() != null) {
+                            String brand = b.getVehicle().getBrand() != null ? b.getVehicle().getBrand() : "";
+                            String model = b.getVehicle().getModel() != null ? b.getVehicle().getModel() : "";
+                            if (!brand.isEmpty() || !model.isEmpty()) {
+                                code = (brand + " " + model).trim();
+                            }
+                        }
+                        if (code.isEmpty()) {
+                            code = b.getId(); // Fallback to booking ID
+                        }
+                        
+                        return VehicleRentalBookingSummaryDTO.builder()
+                                .id(b.getId())
+                                .code(code)
+                                .status(b.getStatus())
+                                .statusName(b.getStatus() != null ? b.getStatus() : "")
+                                .build();
+                    })
+                    .toList();
+
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Vehicle rental bookings fetched successfully");
+            response.setTimestamp(new Date());
+            response.setData(summaries);
+
+            return ResponseEntity.status(HttpStatus.OK).body(response);
+
+        } catch (IllegalArgumentException e) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            response.setMessage(e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+        } catch (Exception e) {
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Error fetching vehicle rental bookings: " + e.getMessage());
             response.setTimestamp(new Date());
             response.setData(null);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);

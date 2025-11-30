@@ -13,9 +13,11 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -37,6 +39,7 @@ public class InsurancePlanRestControllerTest {
     private InsurancePlanRestService insurancePlanRestService;
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void getAllInsurancePlans_withoutSearch_returnsOk() throws Exception {
         InsurancePlanResponseDTO responseDTO = InsurancePlanResponseDTO.builder()
                 .id("INS1")
@@ -45,13 +48,17 @@ public class InsurancePlanRestControllerTest {
         when(insurancePlanRestService.getAllInsurancePlans())
                 .thenReturn(List.of(responseDTO));
 
-        mockMvc.perform(get("/api/insuranceplans").accept(MediaType.APPLICATION_JSON))
+        UUID userId = UUID.randomUUID();
+        mockMvc.perform(get("/api/insuranceplans")
+                        .requestAttr("userId", userId)
+                        .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data[0].id").value("INS1"));
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void getAllInsurancePlans_withSearch_returnsOk() throws Exception {
         InsurancePlanResponseDTO responseDTO = InsurancePlanResponseDTO.builder()
                 .id("INS2")
@@ -60,7 +67,11 @@ public class InsurancePlanRestControllerTest {
         when(insurancePlanRestService.searchInsurancePlansById("INS"))
                 .thenReturn(List.of(responseDTO));
 
-        mockMvc.perform(get("/api/insuranceplans").param("search", "INS").accept(MediaType.APPLICATION_JSON))
+        UUID userId = UUID.randomUUID();
+        mockMvc.perform(get("/api/insuranceplans")
+                        .requestAttr("userId", userId)
+                        .param("search", "INS")
+                        .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data[0].id").value("INS2"));
@@ -77,6 +88,7 @@ public class InsurancePlanRestControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void getInsurancePlansByService_returnsOk() throws Exception {
         InsurancePlanResponseDTO responseDTO = InsurancePlanResponseDTO.builder()
                 .id("INS1")
@@ -85,13 +97,15 @@ public class InsurancePlanRestControllerTest {
         when(insurancePlanRestService.getInsurancePlansByService(ServiceEnum.FLIGHT))
                 .thenReturn(List.of(responseDTO));
 
-        mockMvc.perform(get("/api/insuranceplans/service/FLIGHT").accept(MediaType.APPLICATION_JSON))
+        mockMvc.perform(get("/api/insuranceplans/service/FLIGHT")
+                        .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data[0].id").value("INS1"));
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void getInsurancePlansDetail_whenFound_returnsOk() throws Exception {
         InsurancePlanResponseDTO responseDTO = InsurancePlanResponseDTO.builder()
                 .id("INS1")
@@ -100,29 +114,32 @@ public class InsurancePlanRestControllerTest {
         when(insurancePlanRestService.getInsuranceById("INS1"))
                 .thenReturn(responseDTO);
 
-        mockMvc.perform(get("/api/insuranceplans/INS1").accept(MediaType.APPLICATION_JSON))
+        mockMvc.perform(get("/api/insuranceplans/INS1")
+                        .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.id").value("INS1"));
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void getInsurancePlansDetail_whenNotFound_returnsNotFound() throws Exception {
         when(insurancePlanRestService.getInsuranceById("INS999")).thenReturn(null);
 
-        mockMvc.perform(get("/api/insuranceplans/INS999").accept(MediaType.APPLICATION_JSON))
+        mockMvc.perform(get("/api/insuranceplans/INS999")
+                        .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
     }
 
     @Test
+    @WithMockUser(roles = "SUPERADMIN")
     void createInsurancePlan_returnsCreated() throws Exception {
         InsurancePlanResponseDTO responseDTO = InsurancePlanResponseDTO.builder()
                 .id("INS1")
                 .build();
         
         CreateInsurancePlanRequestDTO req = new CreateInsurancePlanRequestDTO();
-        req.setProviderId("PROV1");
         req.setPlanName("Plan 1");
         req.setPrice(100000);
         req.setCoverage(500000);
@@ -130,10 +147,12 @@ public class InsurancePlanRestControllerTest {
         req.setApplicableService(List.of(ServiceEnum.FLIGHT));
         req.setExpiredByDays(30);
 
-        when(insurancePlanRestService.createInsurancePlan(any(CreateInsurancePlanRequestDTO.class)))
+        UUID userId = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
+        when(insurancePlanRestService.createInsurancePlan(any(CreateInsurancePlanRequestDTO.class), eq(userId.toString())))
                 .thenReturn(responseDTO);
 
         mockMvc.perform(post("/api/insuranceplans/create")
+                        .requestAttr("userId", userId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isCreated())
@@ -142,7 +161,13 @@ public class InsurancePlanRestControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "SUPERADMIN")
     void updateInsurancePlan_whenFound_returnsOk() throws Exception {
+        InsurancePlanResponseDTO existingPlan = InsurancePlanResponseDTO.builder()
+                .id("INS1")
+                .providerId("PROV1")
+                .build();
+        
         InsurancePlanResponseDTO responseDTO = InsurancePlanResponseDTO.builder()
                 .id("INS1")
                 .build();
@@ -156,10 +181,13 @@ public class InsurancePlanRestControllerTest {
         req.setExpiredByDays(30);
         req.setApplicableService(List.of(ServiceEnum.FLIGHT));
 
+        UUID userId = UUID.randomUUID();
+        doReturn(existingPlan).when(insurancePlanRestService).getInsuranceById("INS1");
         when(insurancePlanRestService.updateInsurancePlan(eq("INS1"), any(UpdateInsurancePlanRequestDTO.class)))
                 .thenReturn(responseDTO);
 
         mockMvc.perform(put("/api/insuranceplans/update")
+                        .requestAttr("userId", userId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isOk())
@@ -168,13 +196,22 @@ public class InsurancePlanRestControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "SUPERADMIN")
     void deleteInsurancePlan_whenFound_returnsOk() throws Exception {
+        InsurancePlanResponseDTO existingPlan = InsurancePlanResponseDTO.builder()
+                .id("INS1")
+                .providerId("PROV1")
+                .build();
+        
         DeleteInsurancePlanRequestDTO req = new DeleteInsurancePlanRequestDTO();
         req.setId("INS1");
 
+        UUID userId = UUID.randomUUID();
+        doReturn(existingPlan).when(insurancePlanRestService).getInsuranceById("INS1");
         when(insurancePlanRestService.deleteInsurancePlan(any(DeleteInsurancePlanRequestDTO.class))).thenReturn(true);
 
         mockMvc.perform(delete("/api/insuranceplans/delete")
+                        .requestAttr("userId", userId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isOk())
@@ -183,6 +220,7 @@ public class InsurancePlanRestControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "SUPERADMIN")
     void deleteInsurancePlan_whenNotFound_returnsNotFound() throws Exception {
         DeleteInsurancePlanRequestDTO req = new DeleteInsurancePlanRequestDTO();
         req.setId("INS999");
@@ -198,6 +236,7 @@ public class InsurancePlanRestControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "SUPERADMIN")
     void updateInsurancePlan_whenNotFound_returnsNotFound() throws Exception {
         UpdateInsurancePlanRequestDTO req = new UpdateInsurancePlanRequestDTO();
         req.setId("INS999");
@@ -219,11 +258,14 @@ public class InsurancePlanRestControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "SUPERADMIN")
     void createInsurancePlan_withValidationError_returnsBadRequest() throws Exception {
         CreateInsurancePlanRequestDTO req = new CreateInsurancePlanRequestDTO();
         // Missing required fields to trigger validation error
 
+        UUID userId = UUID.randomUUID();
         mockMvc.perform(post("/api/insuranceplans/create")
+                        .requestAttr("userId", userId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isBadRequest())
@@ -231,6 +273,7 @@ public class InsurancePlanRestControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "SUPERADMIN")
     void updateInsurancePlan_withValidationError_returnsBadRequest() throws Exception {
         UpdateInsurancePlanRequestDTO req = new UpdateInsurancePlanRequestDTO();
         // Missing required fields to trigger validation error
@@ -243,6 +286,7 @@ public class InsurancePlanRestControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "SUPERADMIN")
     void deleteInsurancePlan_withValidationError_returnsBadRequest() throws Exception {
         DeleteInsurancePlanRequestDTO req = new DeleteInsurancePlanRequestDTO();
         // Missing required fields to trigger validation error
@@ -255,11 +299,15 @@ public class InsurancePlanRestControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void getAllInsurancePlans_withException_returnsInternalServerError() throws Exception {
         when(insurancePlanRestService.getAllInsurancePlans())
                 .thenThrow(new RuntimeException("Database error"));
 
-        mockMvc.perform(get("/api/insuranceplans").accept(MediaType.APPLICATION_JSON))
+        UUID userId = UUID.randomUUID();
+        mockMvc.perform(get("/api/insuranceplans")
+                        .requestAttr("userId", userId)
+                        .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500));
     }
@@ -275,19 +323,21 @@ public class InsurancePlanRestControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void getInsurancePlansByService_withException_returnsInternalServerError() throws Exception {
         when(insurancePlanRestService.getInsurancePlansByService(ServiceEnum.FLIGHT))
                 .thenThrow(new RuntimeException("Database error"));
 
-        mockMvc.perform(get("/api/insuranceplans/service/FLIGHT").accept(MediaType.APPLICATION_JSON))
+        mockMvc.perform(get("/api/insuranceplans/service/FLIGHT")
+                        .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500));
     }
 
     @Test
+    @WithMockUser(roles = "SUPERADMIN")
     void createInsurancePlan_withException_returnsInternalServerError() throws Exception {
         CreateInsurancePlanRequestDTO req = new CreateInsurancePlanRequestDTO();
-        req.setProviderId("PROV1");
         req.setPlanName("Plan 1");
         req.setPrice(100000);
         req.setCoverage(500000);
@@ -295,10 +345,12 @@ public class InsurancePlanRestControllerTest {
         req.setApplicableService(List.of(ServiceEnum.FLIGHT));
         req.setExpiredByDays(30);
 
-        when(insurancePlanRestService.createInsurancePlan(any(CreateInsurancePlanRequestDTO.class)))
+        UUID userId = UUID.randomUUID();
+        when(insurancePlanRestService.createInsurancePlan(any(CreateInsurancePlanRequestDTO.class), anyString()))
                 .thenThrow(new RuntimeException("Database error"));
 
         mockMvc.perform(post("/api/insuranceplans/create")
+                        .requestAttr("userId", userId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isInternalServerError())
@@ -306,7 +358,13 @@ public class InsurancePlanRestControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "SUPERADMIN")
     void updateInsurancePlan_withException_returnsInternalServerError() throws Exception {
+        InsurancePlanResponseDTO existingPlan = InsurancePlanResponseDTO.builder()
+                .id("INS1")
+                .providerId("PROV1")
+                .build();
+        
         UpdateInsurancePlanRequestDTO req = new UpdateInsurancePlanRequestDTO();
         req.setId("INS1");
         req.setPlanName("Updated Plan");
@@ -316,10 +374,13 @@ public class InsurancePlanRestControllerTest {
         req.setExpiredByDays(30);
         req.setApplicableService(List.of(ServiceEnum.FLIGHT));
 
+        UUID userId = UUID.randomUUID();
+        doReturn(existingPlan).when(insurancePlanRestService).getInsuranceById("INS1");
         when(insurancePlanRestService.updateInsurancePlan(eq("INS1"), any(UpdateInsurancePlanRequestDTO.class)))
                 .thenThrow(new RuntimeException("Database error"));
 
         mockMvc.perform(put("/api/insuranceplans/update")
+                        .requestAttr("userId", userId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isInternalServerError())
@@ -327,14 +388,23 @@ public class InsurancePlanRestControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "SUPERADMIN")
     void deleteInsurancePlan_withException_returnsInternalServerError() throws Exception {
+        InsurancePlanResponseDTO existingPlan = InsurancePlanResponseDTO.builder()
+                .id("INS1")
+                .providerId("PROV1")
+                .build();
+        
         DeleteInsurancePlanRequestDTO req = new DeleteInsurancePlanRequestDTO();
         req.setId("INS1");
 
+        UUID userId = UUID.randomUUID();
+        doReturn(existingPlan).when(insurancePlanRestService).getInsuranceById("INS1");
         when(insurancePlanRestService.deleteInsurancePlan(any(DeleteInsurancePlanRequestDTO.class)))
                 .thenThrow(new RuntimeException("Database error"));
 
         mockMvc.perform(delete("/api/insuranceplans/delete")
+                        .requestAttr("userId", userId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isInternalServerError())
