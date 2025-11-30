@@ -36,7 +36,7 @@ docker-push:
     - docker build -t $DOCKER_IMAGE_NAME:$IMAGE_TAG .
     - docker push $DOCKER_IMAGE_NAME:$IMAGE_TAG
   only:
-    - feat/praktikum-9
+    - tugas-kelompok
 
 deploy:
   stage: deploy
@@ -52,10 +52,10 @@ deploy:
   script:
     - echo "Generating Kubernetes ConfigMap & Secret via printf..."
     - |
-      printf "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: insurance-be-config\n  namespace: default\ndata:\n  DATABASE_URL_PROD: \"%s\"\n  DATABASE_USERNAME: \"%s\"\n" \
-      "$DATABASE_URL_PROD" "$DATABASE_USERNAME" > configmap.yaml
+      printf "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: insurance-be-config\n  namespace: default\ndata:\n  DATABASE_URL_PROD: \"%s\"\n  DATABASE_USERNAME: \"%s\"\n  SSO_AUTH_BASE_URL: \"%s\"\n  PROFILE_SERVICE_BASE_URL: \"%s\"\n  FLIGHT_SERVICE_BASE_URL: \"%s\"\n  ACCOMMODATION_SERVICE_BASE_URL: \"%s\"\n  VEHICLE_RENTAL_SERVICE_BASE_URL: \"%s\"\n  TOUR_PACKAGE_SERVICE_BASE_URL: \"%s\"\n" \
+      "$DATABASE_URL_PROD" "$DATABASE_USERNAME" "$SSO_AUTH_BASE_URL" "$PROFILE_SERVICE_BASE_URL" "$FLIGHT_SERVICE_BASE_URL" "$ACCOMMODATION_SERVICE_BASE_URL" "$VEHICLE_RENTAL_SERVICE_BASE_URL" "$TOUR_PACKAGE_SERVICE_BASE_URL" > configmap.yaml
     - |
-      printf "apiVersion: v1\nkind: Secret\nmetadata:\n  name: insurance-be-secret\n  namespace: default\ntype: Opaque\nstringData:\n  DATABASE_PASSWORD: \"%s\"\n  CORS_ALLOWED_ORIGINS: \"%s\"\n" "$DATABASE_PASSWORD" "$CORS_ALLOWED_ORIGINS" > secret.yaml
+      printf "apiVersion: v1\nkind: Secret\nmetadata:\n  name: insurance-be-secret\n  namespace: default\ntype: Opaque\nstringData:\n  DATABASE_PASSWORD: \"%s\"\n  CORS_ALLOWED_ORIGINS: \"%s\"\n  ACCOMMODATION_API_KEY: \"%s\"\n" "$DATABASE_PASSWORD" "$CORS_ALLOWED_ORIGINS" "$ACCOMMODATION_API_KEY" > secret.yaml
     - sed "s|REPLACE_ME_TAG|$IMAGE_TAG|g" k8s/deployment.yaml > deployment.yaml
     - echo "Creating -> deployment.yaml, configmap.yaml, secret.yaml, service.yaml, ingress.yaml"
     - ssh $EC2_USER@$EC2_HOST "mkdir -p ~/app/insurance-be/k8s"
@@ -66,4 +66,4 @@ deploy:
         sudo k3s kubectl rollout status deployment/insurance-be -n default
       "
   only:
-    - feat/praktikum-9
+    - tugas-kelompok

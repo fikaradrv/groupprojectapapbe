@@ -39,3 +39,38 @@ spec:
                 secretKeyRef:
                   name: insurance-be-secret
                   key: CORS_ALLOWED_ORIGINS
+            - name: SSO_AUTH_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: insurance-be-config
+                  key: SSO_AUTH_BASE_URL
+            - name: PROFILE_SERVICE_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: insurance-be-config
+                  key: PROFILE_SERVICE_BASE_URL
+            - name: FLIGHT_SERVICE_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: insurance-be-config
+                  key: FLIGHT_SERVICE_BASE_URL
+            - name: ACCOMMODATION_SERVICE_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: insurance-be-config
+                  key: ACCOMMODATION_SERVICE_BASE_URL
+            - name: VEHICLE_RENTAL_SERVICE_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: insurance-be-config
+                  key: VEHICLE_RENTAL_SERVICE_BASE_URL
+            - name: TOUR_PACKAGE_SERVICE_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: insurance-be-config
+                  key: TOUR_PACKAGE_SERVICE_BASE_URL
+            - name: ACCOMMODATION_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: insurance-be-secret
+                  key: ACCOMMODATION_API_KEY

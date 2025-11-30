@@ -5,3 +5,30 @@ spring:
     url: ${DATABASE_URL_PROD}
     username: ${DATABASE_USERNAME}
     password: ${DATABASE_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+sso:
+  auth:
+    base-url: ${SSO_AUTH_BASE_URL:http://localhost:8083}
+
+profile:
+  service:
+    base-url: ${PROFILE_SERVICE_BASE_URL:http://localhost:8083/api/profile}
+
+flight:
+  service:
+    base-url: ${FLIGHT_SERVICE_BASE_URL:http://localhost:8083}
+
+accommodation:
+  service:
+    base-url: ${ACCOMMODATION_SERVICE_BASE_URL:http://localhost:8084}
+
+vehicle-rental:
+  service:
+    base-url: ${VEHICLE_RENTAL_SERVICE_BASE_URL:http://localhost:8085}
+
+tour-package:
+  service:
+    base-url: ${TOUR_PACKAGE_SERVICE_BASE_URL:http://localhost:8086}

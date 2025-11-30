@@ -20,8 +20,8 @@ WORKDIR /app
 
 ENV SPRING_PROFILES_ACTIVE=prod
 
-# Copy the built jar from build stage
-COPY app.jar app.jar
+# Copy the built jar from build stage (exclude plain jar)
+COPY --from=build /app/build/libs/*.jar app.jar
 
 # Expose port
 EXPOSE 8082
