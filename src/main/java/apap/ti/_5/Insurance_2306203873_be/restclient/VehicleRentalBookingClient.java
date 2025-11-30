@@ -84,6 +84,7 @@ public class VehicleRentalBookingClient implements BookingValidator {
     /**
      * Minimal representation of RentalBooking from vehicle rental service.
      * Matches BookingListItem structure from vehicle rental service.
+     * Note: customerId is not included in BookingListItem response from /api/bookings.
      */
     @Data
     public static class VehicleRentalBookingDTO {
@@ -107,8 +108,15 @@ public class VehicleRentalBookingClient implements BookingValidator {
     }
 
     /**
-     * Fetch all bookings for the current user from vehicle rental service.
-     * Calls /api/bookings endpoint which should return bookings filtered by customer from JWT.
+     * Fetch all bookings from vehicle rental service.
+     * Uses GET /api/bookings endpoint which returns all bookings.
+     * 
+     * Note: The vehicle rental service endpoint /api/bookings doesn't filter by customerId
+     * and BookingListItem response doesn't include customerId field. 
+     * Therefore, this method returns all bookings. Filtering by customer should be handled
+     * at a higher level (e.g., in PolicyRestController) or the vehicle rental service
+     * needs to be updated to support filtering by customerId.
+     * 
      * For now this is used by FE to populate booking dropdown.
      */
     public List<VehicleRentalBookingDTO> getAllBookings(String authorization) {
@@ -116,8 +124,7 @@ public class VehicleRentalBookingClient implements BookingValidator {
             throw new IllegalArgumentException("Authorization token is required to fetch bookings");
         }
 
-        // Vehicle rental service endpoint: /api/bookings
-        // Backend should filter by customer based on JWT token
+        // Use existing endpoint GET /api/bookings (returns all bookings)
         String url = vehicleRentalServiceBaseUrl + "/api/bookings";
 
         HttpHeaders headers = new HttpHeaders();
@@ -135,8 +142,6 @@ public class VehicleRentalBookingClient implements BookingValidator {
                 throw new IllegalArgumentException("Failed to fetch bookings from vehicle rental service");
             }
 
-            // Filter bookings by customer ID if needed (when vehicle rental service adds customerId field)
-            // For now, return all bookings (backend should handle filtering)
             return response.getBody().getData();
 
         } catch (RestClientException ex) {

@@ -189,6 +189,7 @@ public class VehicleRentalBookingClientTest {
         assertEquals(2, result.size());
         assertEquals("VR000001", result.get(0).getId());
         assertEquals("VR000002", result.get(1).getId());
+        verify(restTemplate, times(1)).exchange(anyString(), any(), any(), any(org.springframework.core.ParameterizedTypeReference.class));
     }
 
     @Test
@@ -205,6 +206,7 @@ public class VehicleRentalBookingClientTest {
         });
     }
 
+
     @Test
     void getAllBookings_whenResponseNotSuccessful_throwsIllegalArgumentException() {
         @SuppressWarnings("unchecked")
@@ -213,9 +215,12 @@ public class VehicleRentalBookingClientTest {
         when(restTemplate.exchange(anyString(), any(), any(), any(org.springframework.core.ParameterizedTypeReference.class)))
                 .thenReturn(responseEntity);
 
-        assertThrows(IllegalArgumentException.class, () -> {
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
             vehicleRentalBookingClient.getAllBookings(authorization);
         });
+        
+        assertTrue(exception.getMessage().contains("Failed to fetch bookings from vehicle rental service"));
+        verify(restTemplate, times(1)).exchange(anyString(), any(), any(), any(org.springframework.core.ParameterizedTypeReference.class));
     }
 
     @Test
@@ -226,9 +231,12 @@ public class VehicleRentalBookingClientTest {
         when(restTemplate.exchange(anyString(), any(), any(), any(org.springframework.core.ParameterizedTypeReference.class)))
                 .thenReturn(responseEntity);
 
-        assertThrows(IllegalArgumentException.class, () -> {
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
             vehicleRentalBookingClient.getAllBookings(authorization);
         });
+        
+        assertTrue(exception.getMessage().contains("Failed to fetch bookings from vehicle rental service"));
+        verify(restTemplate, times(1)).exchange(anyString(), any(), any(), any(org.springframework.core.ParameterizedTypeReference.class));
     }
 
     @Test
@@ -244,9 +252,12 @@ public class VehicleRentalBookingClientTest {
         when(restTemplate.exchange(anyString(), any(), any(), any(org.springframework.core.ParameterizedTypeReference.class)))
                 .thenReturn(responseEntity);
 
-        assertThrows(IllegalArgumentException.class, () -> {
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
             vehicleRentalBookingClient.getAllBookings(authorization);
         });
+        
+        assertTrue(exception.getMessage().contains("Failed to fetch bookings from vehicle rental service"));
+        verify(restTemplate, times(1)).exchange(anyString(), any(), any(), any(org.springframework.core.ParameterizedTypeReference.class));
     }
 
     @Test
@@ -254,9 +265,13 @@ public class VehicleRentalBookingClientTest {
         when(restTemplate.exchange(anyString(), any(), any(), any(org.springframework.core.ParameterizedTypeReference.class)))
                 .thenThrow(new RestClientException("Connection error"));
 
-        assertThrows(IllegalArgumentException.class, () -> {
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
             vehicleRentalBookingClient.getAllBookings(authorization);
         });
+        
+        assertTrue(exception.getMessage().contains("Failed to fetch bookings from vehicle rental service"));
+        assertTrue(exception.getMessage().contains("Connection error"));
+        verify(restTemplate, times(1)).exchange(anyString(), any(), any(), any(org.springframework.core.ParameterizedTypeReference.class));
     }
 
     @Test
@@ -279,6 +294,7 @@ public class VehicleRentalBookingClientTest {
 
         assertNotNull(result);
         assertTrue(result.isEmpty());
+        verify(restTemplate, times(1)).exchange(anyString(), any(), any(), any(org.springframework.core.ParameterizedTypeReference.class));
     }
 }
 
