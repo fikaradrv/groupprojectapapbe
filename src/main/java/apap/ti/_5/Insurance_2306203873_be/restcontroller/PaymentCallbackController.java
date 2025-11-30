@@ -8,6 +8,14 @@ import apap.ti._5.Insurance_2306203873_be.repository.PolicyRepository;
 import apap.ti._5.Insurance_2306203873_be.repository.OrderedPlanRepository;
 import apap.ti._5.Insurance_2306203873_be.model.OrderedPlan;
 import apap.ti._5.Insurance_2306203873_be.restservice.OrderedPlanRestService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -28,6 +36,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/insurance/payment")
+@Tag(name = "Payment Callback", description = "Payment callback endpoints (called by Billing Service)")
 public class PaymentCallbackController {
 
     private final PolicyRepository policyRepository;
@@ -55,6 +64,71 @@ public class PaymentCallbackController {
      * Authentication: API KEY (X-API-Key header)
      */
     @PostMapping("/callback")
+    @Operation(
+        summary = "Handle payment callback from Billing Service",
+        description = "Endpoint yang dipanggil oleh Billing Service ketika pembayaran untuk policy berhasil. " +
+                      "Mengupdate status policy dan ordered plans menjadi PAID. " +
+                      "Tidak dapat dipanggil untuk policy yang sudah EXPIRED. " +
+                      "Menggunakan API Key authentication (X-API-Key header), bukan JWT.",
+        tags = {"Payment Callback"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Payment callback processed successfully - Policy marked as PAID",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Validation error, unsupported status, or expired policy",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "401",
+            description = "Unauthorized - Invalid or missing API Key",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Policy not found",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @Parameter(
+        name = "X-API-Key",
+        description = "API Key for authentication (in header)",
+        example = "bill-service-secret-key-12345",
+        required = true,
+        in = ParameterIn.HEADER
+    )
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+        description = "Request body dari Billing Service dengan status PAID",
+        required = true,
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = PaymentCallbackRequestDTO.class)
+        )
+    )
     public ResponseEntity<BaseResponseDTO<PolicyResponseDTO>> handlePaymentCallback(
             @RequestHeader(value = "X-API-Key", required = false) String apiKeyHeader,
             @Valid @RequestBody PaymentCallbackRequestDTO request,

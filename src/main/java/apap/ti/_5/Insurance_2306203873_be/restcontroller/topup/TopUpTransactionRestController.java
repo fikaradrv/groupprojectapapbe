@@ -6,6 +6,15 @@ import apap.ti._5.Insurance_2306203873_be.restdto.request.topup.DeleteTopUpTrans
 import apap.ti._5.Insurance_2306203873_be.restdto.request.topup.UpdateTopUpStatusRequestDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.topup.TopUpTransactionResponseDTO;
 import apap.ti._5.Insurance_2306203873_be.restservice.topup.TopUpTransactionRestService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -25,6 +34,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/topups")
+@Tag(name = "Top Ups", description = "Top-up transaction management endpoints")
 public class TopUpTransactionRestController {
 
     private final TopUpTransactionRestService topUpTransactionRestService;
@@ -34,6 +44,62 @@ public class TopUpTransactionRestController {
     }
 
     @DeleteMapping("/delete")
+    @Operation(
+        summary = "Delete top-up transaction",
+        description = "Menghapus top-up transaction (soft delete). Hanya Superadmin yang dapat menghapus.",
+        tags = {"Top Ups"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Top-up transaction deleted successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Validation error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - Only superadmin can delete transactions",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Top-up transaction not found",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+        description = "Request body untuk delete top-up transaction",
+        required = true,
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = DeleteTopUpTransactionRequestDTO.class)
+        )
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<TopUpTransactionResponseDTO>> deleteTopUpTransaction(
             @Valid @RequestBody DeleteTopUpTransactionRequestDTO requestDTO,
             BindingResult bindingResult,
@@ -84,6 +150,45 @@ public class TopUpTransactionRestController {
     }
 
     @GetMapping
+    @Operation(
+        summary = "Get all top-up transactions",
+        description = "Mengambil daftar semua top-up transactions. Hanya Superadmin yang dapat mengakses.",
+        tags = {"Top Ups"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Top-up transactions fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - Only superadmin can view all transactions",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @Parameter(
+        name = "status",
+        description = "Filter by status (PENDING, SUCCESS, FAILED) - optional",
+        example = "SUCCESS",
+        required = false,
+        in = ParameterIn.QUERY
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<List<TopUpTransactionResponseDTO>>> getAllTopUpTransactions(
             Authentication authentication,
             @RequestParam(required = false) String status
@@ -115,6 +220,53 @@ public class TopUpTransactionRestController {
     }
 
     @GetMapping("/my")
+    @Operation(
+        summary = "Get customer's top-up transactions",
+        description = "Mengambil daftar top-up transactions milik customer yang sedang login. Hanya Customer yang dapat mengakses.",
+        tags = {"Top Ups"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Customer top-up transactions fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "401",
+            description = "Unauthorized - User context not found",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - Only customer can view their transactions",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @Parameter(
+        name = "status",
+        description = "Filter by status (PENDING, SUCCESS, FAILED) - optional",
+        example = "SUCCESS",
+        required = false,
+        in = ParameterIn.QUERY
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<List<TopUpTransactionResponseDTO>>> getCustomerTopUpTransactions(
             Authentication authentication,
             HttpServletRequest httpServletRequest,
@@ -156,6 +308,53 @@ public class TopUpTransactionRestController {
     }
 
     @GetMapping("/{id}")
+    @Operation(
+        summary = "Get top-up transaction by ID",
+        description = "Mengambil detail top-up transaction berdasarkan ID. Hanya Superadmin yang dapat mengakses.",
+        tags = {"Top Ups"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Top-up transaction fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - Only superadmin can view transactions",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Top-up transaction not found",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @Parameter(
+        name = "id",
+        description = "Top-up transaction ID (UUID)",
+        example = "550e8400-e29b-41d4-a716-446655440000",
+        required = true,
+        in = ParameterIn.PATH
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<TopUpTransactionResponseDTO>> getTopUpTransactionById(
             @PathVariable UUID id,
             Authentication authentication
@@ -193,6 +392,62 @@ public class TopUpTransactionRestController {
     }
 
     @PutMapping("/update-status")
+    @Operation(
+        summary = "Update top-up transaction status",
+        description = "Mengupdate status top-up transaction (SUCCESS atau FAILED). Hanya Superadmin yang dapat mengupdate.",
+        tags = {"Top Ups"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Top-up transaction status updated successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Validation error or invalid status",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - Only superadmin can update status",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Top-up transaction not found",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+        description = "Request body untuk update status",
+        required = true,
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = UpdateTopUpStatusRequestDTO.class)
+        )
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<TopUpTransactionResponseDTO>> updateTopUpStatus(
             @Valid @RequestBody UpdateTopUpStatusRequestDTO requestDTO,
             BindingResult bindingResult,
@@ -250,6 +505,54 @@ public class TopUpTransactionRestController {
     }
 
     @PostMapping("/create")
+    @Operation(
+        summary = "Create new top-up transaction",
+        description = "Membuat transaksi top up baru. Hanya Customer yang dapat membuat top-up transaction untuk dirinya sendiri.",
+        tags = {"Top Ups"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "201",
+            description = "Top-up transaction created successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Validation error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - Only customer can create top-up transactions",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+        description = "Request body untuk membuat top-up transaction",
+        required = true,
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = CreateTopUpTransactionRequestDTO.class)
+        )
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<TopUpTransactionResponseDTO>> createTopUpTransaction(
             @Valid @RequestBody CreateTopUpTransactionRequestDTO requestDTO,
             BindingResult bindingResult,

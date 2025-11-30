@@ -16,6 +16,16 @@ import apap.ti._5.Insurance_2306203873_be.restclient.VehicleRentalBookingClient;
 import apap.ti._5.Insurance_2306203873_be.restclient.TourPackageBookingClient;
 import apap.ti._5.Insurance_2306203873_be.restclient.BillServiceClient;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.PayPolicySummaryDTO;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +45,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/policies")
+@Tag(name = "Policies", description = "Policy management endpoints")
 public class PolicyRestController {
 
     @Autowired
@@ -59,6 +70,64 @@ public class PolicyRestController {
     private BillServiceClient billServiceClient;
 
     @PostMapping("/create")
+    @Operation(
+        summary = "Create new insurance policy",
+        description = "Membuat policy insurance baru untuk booking tertentu. " +
+                      "Policy akan dibuat dengan status CREATED dan akan memvalidasi booking ke service terkait. " +
+                      "Hanya Customer dan Superadmin yang dapat membuat policy.",
+        tags = {"Policies"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "201",
+            description = "Policy created successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Validation error or invalid booking",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "401",
+            description = "Unauthorized - Missing or invalid JWT token",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission to create policy",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+        description = "Request body untuk membuat policy baru",
+        required = true,
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = CreatePolicyRequestDTO.class)
+        )
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<PolicyResponseDTO>> createPolicy(
             @Valid @RequestBody CreatePolicyRequestDTO requestDTO,
             BindingResult bindingResult,
@@ -191,6 +260,48 @@ public class PolicyRestController {
     }
 
     @GetMapping()
+    @Operation(
+        summary = "Get all policies",
+        description = "Mengambil daftar semua policy. " +
+                      "Customer hanya melihat policy miliknya sendiri. " +
+                      "Superadmin dan Insurance Provider melihat semua policy. " +
+                      "Dapat difilter dengan parameter search untuk mencari berdasarkan ID policy.",
+        tags = {"Policies"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Policies fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @Parameter(
+        name = "search",
+        description = "Search policy by ID (optional)",
+        example = "POL-20250115",
+        required = false,
+        in = ParameterIn.QUERY
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<List<PolicyResponseDTO>>> getAllPolicies(
             @RequestParam(required = false) String search,
             Authentication authentication,
@@ -238,6 +349,29 @@ public class PolicyRestController {
     }
 
     @GetMapping("/count")
+    @Operation(
+        summary = "Get total policy count",
+        description = "Mengambil jumlah total policy. Endpoint ini public dan tidak memerlukan authentication.",
+        tags = {"Policies"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Policy count fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
     public ResponseEntity<BaseResponseDTO<Long>> getPolicyCount() {
         BaseResponseDTO<Long> response = new BaseResponseDTO<>();
         try {
@@ -257,6 +391,55 @@ public class PolicyRestController {
     }
 
     @GetMapping("/{id}")
+    @Operation(
+        summary = "Get policy by ID",
+        description = "Mengambil detail policy berdasarkan ID. " +
+                      "Customer hanya dapat melihat policy miliknya sendiri. " +
+                      "Superadmin dan Insurance Provider dapat melihat semua policy.",
+        tags = {"Policies"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Policy fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Policy not found or user does not have access",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @Parameter(
+        name = "id",
+        description = "Policy ID",
+        example = "POL-20250115-001",
+        required = true,
+        in = ParameterIn.PATH
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<PolicyResponseDTO>> getPolicyDetail(
             @PathVariable String id,
             Authentication authentication,
@@ -303,6 +486,57 @@ public class PolicyRestController {
     }
 
     @PostMapping("/pay")
+    @Operation(
+        summary = "Pay policy",
+        description = "Memproses pembayaran policy. " +
+                      "Endpoint ini akan memeriksa status bill dari Billing Service. " +
+                      "Jika bill sudah PAID, policy akan ditandai sebagai PAID. " +
+                      "Jika bill masih UNPAID, akan diberikan instruksi untuk melanjutkan pembayaran.",
+        tags = {"Policies"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Payment processed successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Validation error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Policy not found",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+        description = "Request body untuk pay policy",
+        required = true,
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = PayPolicyRequestDTO.class)
+        )
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<PayPolicySummaryDTO>> payPolicy(
             @Valid @RequestBody PayPolicyRequestDTO requestDTO,
             BindingResult bindingResult,
@@ -395,6 +629,47 @@ public class PolicyRestController {
      * For now this simply forwards to flight service and returns a minimal summary.
      */
     @GetMapping("/flight-bookings")
+    @Operation(
+        summary = "Get flight bookings for policy creation",
+        description = "Mengambil daftar flight bookings untuk dropdown di halaman Create Policy. " +
+                      "Hanya Customer dan Superadmin yang dapat mengakses.",
+        tags = {"Policies"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Flight bookings fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Failed to fetch bookings",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<java.util.List<FlightBookingSummaryDTO>>> getFlightBookingsForPolicy(
             Authentication authentication,
             HttpServletRequest request) {
@@ -450,6 +725,47 @@ public class PolicyRestController {
      * For now this simply forwards to accommodation service and returns a minimal summary.
      */
     @GetMapping("/accommodation-bookings")
+    @Operation(
+        summary = "Get accommodation bookings for policy creation",
+        description = "Mengambil daftar accommodation bookings untuk dropdown di halaman Create Policy. " +
+                      "Hanya Customer dan Superadmin yang dapat mengakses.",
+        tags = {"Policies"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Accommodation bookings fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Failed to fetch bookings",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<java.util.List<AccommodationBookingSummaryDTO>>> getAccommodationBookingsForPolicy(
             Authentication authentication,
             HttpServletRequest request) {
@@ -516,6 +832,47 @@ public class PolicyRestController {
      * For now this simply forwards to vehicle rental service and returns a minimal summary.
      */
     @GetMapping("/vehicle-rental-bookings")
+    @Operation(
+        summary = "Get vehicle rental bookings for policy creation",
+        description = "Mengambil daftar vehicle rental bookings untuk dropdown di halaman Create Policy. " +
+                      "Hanya Customer dan Superadmin yang dapat mengakses.",
+        tags = {"Policies"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Vehicle rental bookings fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Failed to fetch bookings",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<java.util.List<VehicleRentalBookingSummaryDTO>>> getVehicleRentalBookingsForPolicy(
             Authentication authentication,
             HttpServletRequest request) {
@@ -587,6 +944,47 @@ public class PolicyRestController {
      * For now this simply forwards to tour package service and returns a minimal summary.
      */
     @GetMapping("/tour-package-bookings")
+    @Operation(
+        summary = "Get tour package bookings for policy creation",
+        description = "Mengambil daftar tour package bookings untuk dropdown di halaman Create Policy. " +
+                      "Hanya Customer dan Superadmin yang dapat mengakses.",
+        tags = {"Policies"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Tour package bookings fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Failed to fetch bookings",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<java.util.List<TourPackageBookingSummaryDTO>>> getTourPackageBookingsForPolicy(
             Authentication authentication,
             HttpServletRequest request) {

@@ -6,6 +6,15 @@ import apap.ti._5.Insurance_2306203873_be.restdto.response.topup.PaymentMethodRe
 import apap.ti._5.Insurance_2306203873_be.restdto.request.topup.UpdatePaymentMethodStatusRequestDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.request.topup.DeletePaymentMethodRequestDTO;
 import apap.ti._5.Insurance_2306203873_be.restservice.topup.PaymentMethodRestService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +39,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/payment-methods")
+@Tag(name = "Payment Methods", description = "Payment method management endpoints")
 public class PaymentMethodRestController {
 
     private final PaymentMethodRestService paymentMethodRestService;
@@ -39,6 +49,39 @@ public class PaymentMethodRestController {
     }
 
     @GetMapping("/active-list")
+    @Operation(
+        summary = "Get active payment methods for customer",
+        description = "Mengambil daftar payment methods yang aktif untuk digunakan customer. " +
+                      "Superadmin dan Customer dapat mengakses.",
+        tags = {"Payment Methods"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Active payment methods fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<List<PaymentMethodResponseDTO>>> getActivePaymentMethodsForCustomer(
             Authentication authentication
     ) {
@@ -69,6 +112,45 @@ public class PaymentMethodRestController {
     }
 
     @GetMapping
+    @Operation(
+        summary = "Get all payment methods",
+        description = "Mengambil daftar semua payment methods. Hanya Superadmin yang dapat mengakses.",
+        tags = {"Payment Methods"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Payment methods fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - Only superadmin can view payment methods",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @Parameter(
+        name = "status",
+        description = "Filter by status (ACTIVE, INACTIVE) - optional",
+        example = "ACTIVE",
+        required = false,
+        in = ParameterIn.QUERY
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<List<PaymentMethodResponseDTO>>> getAllPaymentMethods(
             Authentication authentication,
             @RequestParam(required = false) String status
@@ -100,6 +182,62 @@ public class PaymentMethodRestController {
     }
 
     @DeleteMapping("/delete")
+    @Operation(
+        summary = "Delete payment method",
+        description = "Menghapus payment method (soft delete). Hanya Superadmin yang dapat menghapus.",
+        tags = {"Payment Methods"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Payment method deleted successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Validation error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - Only superadmin can delete payment methods",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Payment method not found",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+        description = "Request body untuk delete payment method",
+        required = true,
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = DeletePaymentMethodRequestDTO.class)
+        )
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<PaymentMethodResponseDTO>> deletePaymentMethod(
             @Valid @RequestBody DeletePaymentMethodRequestDTO requestDTO,
             BindingResult bindingResult,
@@ -150,6 +288,62 @@ public class PaymentMethodRestController {
     }
 
     @PutMapping("/update-status")
+    @Operation(
+        summary = "Update payment method status",
+        description = "Mengupdate status payment method (ACTIVE atau INACTIVE). Hanya Superadmin yang dapat mengupdate.",
+        tags = {"Payment Methods"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Payment method status updated successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Validation error or invalid status",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - Only superadmin can update status",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Payment method not found",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+        description = "Request body untuk update status",
+        required = true,
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = UpdatePaymentMethodStatusRequestDTO.class)
+        )
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<PaymentMethodResponseDTO>> updatePaymentMethodStatus(
             @Valid @RequestBody UpdatePaymentMethodStatusRequestDTO requestDTO,
             BindingResult bindingResult,
@@ -206,6 +400,62 @@ public class PaymentMethodRestController {
     }
 
     @PostMapping("/create")
+    @Operation(
+        summary = "Create new payment method",
+        description = "Membuat payment method baru. Hanya Superadmin yang dapat membuat.",
+        tags = {"Payment Methods"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "201",
+            description = "Payment method created successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Validation error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - Only superadmin can create payment methods",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "409",
+            description = "Conflict - Payment method already exists",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+        description = "Request body untuk membuat payment method",
+        required = true,
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = CreatePaymentMethodRequestDTO.class)
+        )
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<PaymentMethodResponseDTO>> createPaymentMethod(
             @Valid @RequestBody CreatePaymentMethodRequestDTO requestDTO,
             BindingResult bindingResult,

@@ -5,6 +5,15 @@ import apap.ti._5.Insurance_2306203873_be.restdto.request.claim.CreateClaimReque
 import apap.ti._5.Insurance_2306203873_be.restdto.request.claim.ProcessClaimRequestDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.claim.ClaimResponseDTO;
 import apap.ti._5.Insurance_2306203873_be.restservice.ClaimRestService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +33,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/claims")
+@Tag(name = "Claims", description = "Claim management endpoints")
 public class ClaimRestController {
 
     @Autowired
@@ -79,6 +89,54 @@ public class ClaimRestController {
     }
 
     @PostMapping("/create")
+    @Operation(
+        summary = "Create new claim",
+        description = "Membuat claim baru untuk ordered plan. Hanya Customer dan Superadmin yang dapat membuat claim.",
+        tags = {"Claims"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "201",
+            description = "Claim created successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Validation error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission to create claims",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+        description = "Request body untuk membuat claim",
+        required = true,
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = CreateClaimRequestDTO.class)
+        )
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<ClaimResponseDTO>> createClaim(
             @Valid @RequestBody CreateClaimRequestDTO requestDTO,
             BindingResult bindingResult,
@@ -144,6 +202,52 @@ public class ClaimRestController {
         }
     }
     @GetMapping()
+    @Operation(
+        summary = "Get all claims",
+        description = "Mengambil daftar semua claims. Hanya Superadmin dan Insurance Provider yang dapat mengakses.",
+        tags = {"Claims"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Claims fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @Parameter(
+        name = "status",
+        description = "Filter by status (PENDING, ACCEPTED, REJECTED) - optional",
+        example = "PENDING",
+        required = false,
+        in = ParameterIn.QUERY
+    )
+    @Parameter(
+        name = "insurancePlanId",
+        description = "Filter by insurance plan ID - optional",
+        example = "PLAN-001",
+        required = false,
+        in = ParameterIn.QUERY
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<List<ClaimResponseDTO>>> getAllClaims(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String insurancePlanId,
@@ -182,6 +286,54 @@ public class ClaimRestController {
     }
 
     @PutMapping("/process")
+    @Operation(
+        summary = "Process claim",
+        description = "Memproses claim (accept atau reject). Hanya Superadmin dan Insurance Provider yang dapat memproses claim.",
+        tags = {"Claims"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Claim processed successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request - Validation error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission to process claims",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+        description = "Request body untuk process claim",
+        required = true,
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = ProcessClaimRequestDTO.class)
+        )
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<ClaimResponseDTO>> processClaim(
             @Valid @RequestBody ProcessClaimRequestDTO requestDTO,
             BindingResult bindingResult,
@@ -248,6 +400,44 @@ public class ClaimRestController {
     }
 
     @GetMapping("/{id}")
+    @Operation(
+        summary = "Get claim by ID",
+        description = "Mengambil detail claim berdasarkan ID.",
+        tags = {"Claims"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Claim fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Claim not found",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @Parameter(
+        name = "id",
+        description = "Claim ID",
+        example = "CLM-20250115-001",
+        required = true,
+        in = ParameterIn.PATH
+    )
     public ResponseEntity<BaseResponseDTO<ClaimResponseDTO>> getClaimById(@PathVariable String id) {
         BaseResponseDTO<ClaimResponseDTO> response = new BaseResponseDTO<>();
         try {
@@ -273,6 +463,29 @@ public class ClaimRestController {
     }
 
     @GetMapping("/count")
+    @Operation(
+        summary = "Get total claim count",
+        description = "Mengambil jumlah total claims. Endpoint ini public dan tidak memerlukan authentication.",
+        tags = {"Claims"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Claim count fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
     public ResponseEntity<BaseResponseDTO<Long>> getClaimCount() {
         BaseResponseDTO<Long> response = new BaseResponseDTO<>();
         try {

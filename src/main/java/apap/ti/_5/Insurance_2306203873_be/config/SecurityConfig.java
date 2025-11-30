@@ -31,6 +31,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/policies/count").permitAll() // Allow count for home page
                 .requestMatchers("/api/claims/count").permitAll() // Allow count for home page
                 .requestMatchers("/api/insurance/payment/callback").permitAll()
+                // Swagger/OpenAPI endpoints - no authentication required
+                .requestMatchers("/swagger-ui/**", "/swagger-ui.html").permitAll()
+                .requestMatchers("/v3/api-docs/**", "/v3/api-docs.yaml", "/v3/api-docs.json").permitAll()
+                .requestMatchers("/swagger-resources/**", "/webjars/**").permitAll()
                 // All other endpoints require authentication (no RBAC for now)
                 .anyRequest().authenticated()
             )

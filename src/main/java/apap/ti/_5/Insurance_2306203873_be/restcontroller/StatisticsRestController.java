@@ -3,6 +3,15 @@ package apap.ti._5.Insurance_2306203873_be.restcontroller;
 import apap.ti._5.Insurance_2306203873_be.restdto.BaseResponseDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.statistics.OrderedPlanStatisticsResponseDTO;
 import apap.ti._5.Insurance_2306203873_be.restservice.StatisticsRestService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -19,6 +28,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/statistics")
+@Tag(name = "Statistics", description = "Statistics endpoints")
 public class StatisticsRestController {
 
     @Autowired
@@ -62,6 +72,54 @@ public class StatisticsRestController {
     }
 
     @GetMapping("/ordered-plans")
+    @Operation(
+        summary = "Get ordered plan statistics",
+        description = "Mengambil statistik ordered plan berdasarkan periode (bulan) dan service. " +
+                      "Hanya Superadmin dan Insurance Provider yang dapat mengakses. " +
+                      "Insurance Provider hanya melihat statistik untuk plans miliknya sendiri.",
+        tags = {"Statistics"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Statistics fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @Parameter(
+        name = "months",
+        description = "Period in months (default: 3)",
+        example = "6",
+        required = false,
+        in = ParameterIn.QUERY
+    )
+    @Parameter(
+        name = "service",
+        description = "Service filter (ALL, FLIGHT, ACCOMMODATION, RENTALS, TOUR_PACKAGE) - default: ALL",
+        example = "FLIGHT",
+        required = false,
+        in = ParameterIn.QUERY
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<OrderedPlanStatisticsResponseDTO>> getOrderedPlanStats(
             @RequestParam(name = "months", defaultValue = "3") int months,
             @RequestParam(name = "service", defaultValue = "ALL") String service,

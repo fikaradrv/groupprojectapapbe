@@ -3,6 +3,15 @@ package apap.ti._5.Insurance_2306203873_be.restcontroller;
 import apap.ti._5.Insurance_2306203873_be.restdto.BaseResponseDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.orderedplan.OrderedPlanResponseDTO;
 import apap.ti._5.Insurance_2306203873_be.restservice.OrderedPlanRestService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -16,6 +25,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/orderedplans")
+@Tag(name = "Ordered Plans", description = "Ordered plan endpoints")
 public class OrderedPlanRestController {
     @Autowired
     private OrderedPlanRestService orderedPlanRestService;
@@ -58,6 +68,54 @@ public class OrderedPlanRestController {
     }
 
     @GetMapping("/{id}")
+    @Operation(
+        summary = "Get ordered plan by ID",
+        description = "Mengambil detail ordered plan berdasarkan ID. " +
+                      "Customer hanya dapat melihat ordered plan miliknya sendiri. Superadmin dapat melihat semua.",
+        tags = {"Ordered Plans"}
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "Ordered plan fetched successfully",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "403",
+            description = "Forbidden - User does not have permission",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Ordered plan not found or user does not have access",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Internal Server Error",
+            content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = BaseResponseDTO.class)
+            )
+        )
+    })
+    @Parameter(
+        name = "id",
+        description = "Ordered plan ID",
+        example = "ORD-20250115-001",
+        required = true,
+        in = ParameterIn.PATH
+    )
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<BaseResponseDTO<OrderedPlanResponseDTO>> getOrderedPlanById(
             @PathVariable String id,
             Authentication authentication,
