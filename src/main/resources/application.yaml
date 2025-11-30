@@ -33,3 +33,7 @@ accommodation:
 vehicle-rental:
   service:
     base-url: ${VEHICLE_RENTAL_SERVICE_BASE_URL:http://localhost:8085}
+
+tour-package:
+  service:
+    base-url: ${TOUR_PACKAGE_SERVICE_BASE_URL:http://localhost:8086}

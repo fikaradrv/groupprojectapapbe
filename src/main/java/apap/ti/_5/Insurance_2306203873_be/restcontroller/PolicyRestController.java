@@ -7,11 +7,13 @@ import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.PolicyResponse
 import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.FlightBookingSummaryDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.AccommodationBookingSummaryDTO;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.VehicleRentalBookingSummaryDTO;
+import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.TourPackageBookingSummaryDTO;
 import apap.ti._5.Insurance_2306203873_be.restservice.BookingValidationService;
 import apap.ti._5.Insurance_2306203873_be.restservice.PolicyRestService;
 import apap.ti._5.Insurance_2306203873_be.restclient.FlightBookingClient;
 import apap.ti._5.Insurance_2306203873_be.restclient.AccommodationBookingClient;
 import apap.ti._5.Insurance_2306203873_be.restclient.VehicleRentalBookingClient;
+import apap.ti._5.Insurance_2306203873_be.restclient.TourPackageBookingClient;
 import apap.ti._5.Insurance_2306203873_be.restclient.BillServiceClient;
 import apap.ti._5.Insurance_2306203873_be.restdto.response.policy.PayPolicySummaryDTO;
 import jakarta.servlet.http.HttpServletRequest;
@@ -49,6 +51,9 @@ public class PolicyRestController {
 
     @Autowired
     private VehicleRentalBookingClient vehicleRentalBookingClient;
+
+    @Autowired
+    private TourPackageBookingClient tourPackageBookingClient;
 
     @Autowired
     private BillServiceClient billServiceClient;
@@ -571,6 +576,67 @@ public class PolicyRestController {
         } catch (Exception e) {
             response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
             response.setMessage("Error fetching vehicle rental bookings: " + e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    /**
+     * Proxy endpoint to get tour package bookings for dropdown in Create Policy page.
+     * For now this simply forwards to tour package service and returns a minimal summary.
+     */
+    @GetMapping("/tour-package-bookings")
+    public ResponseEntity<BaseResponseDTO<java.util.List<TourPackageBookingSummaryDTO>>> getTourPackageBookingsForPolicy(
+            Authentication authentication,
+            HttpServletRequest request) {
+
+        BaseResponseDTO<java.util.List<TourPackageBookingSummaryDTO>> response = new BaseResponseDTO<>();
+
+        // RBAC: hanya Customer dan Superadmin yang boleh mengakses daftar booking untuk create policy
+        if (!hasCustomerRole(authentication) && !hasSuperadminRole(authentication)) {
+            response.setStatus(HttpStatus.FORBIDDEN.value());
+            response.setMessage("Only customer or superadmin can view their bookings for policy creation");
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+        }
+
+        try {
+            String authHeader = request.getHeader("Authorization");
+            java.util.List<TourPackageBookingClient.TourPackageBookingDTO> packages =
+                    tourPackageBookingClient.getAllBookings(authHeader);
+
+            java.util.List<TourPackageBookingSummaryDTO> summaries = packages.stream()
+                    .map(pkg -> {
+                        // Build display code: packageName
+                        String code = pkg.getPackageName() != null ? pkg.getPackageName() : pkg.getId();
+                        
+                        return TourPackageBookingSummaryDTO.builder()
+                                .id(pkg.getId())
+                                .code(code)
+                                .status(pkg.getStatus())
+                                .statusName(pkg.getStatus() != null ? pkg.getStatus() : "")
+                                .build();
+                    })
+                    .toList();
+
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Tour package bookings fetched successfully");
+            response.setTimestamp(new Date());
+            response.setData(summaries);
+
+            return ResponseEntity.status(HttpStatus.OK).body(response);
+
+        } catch (IllegalArgumentException e) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            response.setMessage(e.getMessage());
+            response.setTimestamp(new Date());
+            response.setData(null);
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+        } catch (Exception e) {
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Error fetching tour package bookings: " + e.getMessage());
             response.setTimestamp(new Date());
             response.setData(null);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
